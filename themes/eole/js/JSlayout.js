@@ -1,6 +1,6 @@
 /* Geometry from Eole's Panel Stack Splitter scripts. Coordinates are panel-local. */
 var EoleLayout = {
-    calculate: function (kind, w, h, s) {
+    calculate: function (kind, w, h, s, playlistHeaderHeight) {
         var panels = {};
         function place(name, visible, x, y, width, height) {
             panels[name] = { visible: !!visible, rect: [x, y, Math.max(0, width), Math.max(0, height)] };
@@ -55,8 +55,9 @@ var EoleLayout = {
                 x += width;
             });
         } else if (kind === 'playlist') {
-            place('playlist_header', true, 0, 0, w, Math.min(40, h));
-            place('ELPlaylist', true, 0, 40, w, h - 40);
+            var header = typeof playlistHeaderHeight === 'number' ? playlistHeaderHeight : 40;
+            place('playlist_header', true, 0, 0, w, Math.min(header, h));
+            place('ELPlaylist', true, 0, header, w, h - header);
         } else if (kind === 'artist_info') {
             place('bio', true, 0, 0, w, h);
         } else if (kind === 'lyrics') {
@@ -78,7 +79,7 @@ if (typeof window !== 'undefined' && typeof eoleContainer !== 'undefined') {
         return s;
     }
     function updateLayout() {
-        var plan = EoleLayout.calculate(eoleContainer, window.Width, window.Height, layoutState());
+        var plan = EoleLayout.calculate(eoleContainer, window.Width, window.Height, layoutState(), EoleScaling.scale(40));
         Object.keys(plan).forEach(function (name) {
             var child, p = plan[name];
             // columnsUI_eole_x64.fcl has no visualization child, only the _visualization layout does.
@@ -95,7 +96,10 @@ if (typeof window !== 'undefined' && typeof eoleContainer !== 'undefined') {
         EoleDpiDiagnostics.sized();
     }
     function on_notify_data(name, info) {
-        if (EoleScaling.onNotify(name, info)) return;
+        if (EoleScaling.onNotify(name, info)) {
+            if (eoleContainer === 'playlist') updateLayout();
+            return;
+        }
         if (name === 'eole_dpi_diagnostics_request') {
             if (eoleContainer === 'root') EoleDpiDiagnostics.report('root', info);
             return;

@@ -822,8 +822,42 @@ function fb_play_from_playing(offset){
 }
 
 // Tooltips ---------------------------------------------------------------
+var eoleTooltips = [];
+function updateEoleTooltipFonts() {
+    eoleTooltips.forEach(function (tip) { tip.configureFont(); });
+}
 oTooltip = function (varName) {
-	this.tooltip  = window.CreateTooltip();
+    this.fontSize = null;
+    this.fontWarningShown = false;
+    this.warnFont = function (error) {
+        if (!this.fontWarningShown) {
+            console.log('[Eole tooltip] ' + String(error));
+            this.fontWarningShown = true;
+        }
+    };
+    try {
+        this.tooltip = window.Tooltip;
+        if (!this.tooltip) throw new Error('window.Tooltip is unavailable');
+    } catch (e) {
+        this.warnFont(e);
+        // No replacement native object: disable only the unavailable tooltip.
+        this.tooltip = { Text: '', Activate: function () {}, Deactivate: function () {},
+            TrackPosition: function () {}, SetMaxWidth: function () {} };
+    }
+    this.configureFont = function () {
+        // Biography owns this same object via its global const tooltip.
+        // Preserve its font policy, including its Eole overlay buttons.
+        if (typeof tooltip !== 'undefined' && tooltip === this.tooltip) return;
+        if (typeof EoleScaling === 'undefined') return;
+        var size = EoleScaling.scale(12);
+        if (size === this.fontSize) return;
+        try {
+            this.tooltip.SetFont('Segoe UI', size, 0);
+            this.fontSize = size;
+        } catch (e) { this.warnFont(e); }
+    };
+    eoleTooltips.push(this);
+    this.configureFont();
 	this.tooltip.TrackActivate = true;
 	this.showTimer = false;
 	this.activated = false;
@@ -858,6 +892,7 @@ oTooltip = function (varName) {
 		}
     };
     this.Activate = function(new_text, x, y, maxWith, followMouse, activeZone) {
+        this.configureFont();
 		maxWith = typeof maxWith !== 'undefined' ? maxWith : 0;
 		this.activeZone = activeZone;
 		this.followMouse = typeof followMouse !== 'undefined' ? followMouse : false;
