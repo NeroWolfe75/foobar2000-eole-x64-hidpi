@@ -7554,6 +7554,7 @@ function on_drag_over(action, x, y, mask) {
     g_cursor.y = y;
 }
 function on_notify_data(name, info) {
+    if (EoleScaling.onNotify(name, info)) return;
     switch(name) {
 		case "setGlobalParameter":
 			setGlobalParameter(info[0],info[1]);

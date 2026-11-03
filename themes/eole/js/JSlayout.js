@@ -71,6 +71,7 @@ var EoleLayout = {
 if (typeof module !== 'undefined') module.exports = EoleLayout;
 
 if (typeof window !== 'undefined' && typeof eoleContainer !== 'undefined') {
+    include(fb.ProfilePath + 'themes\\eole\\js\\JSdpi_diagnostics.js');
     function layoutState() {
         var s = {};
         eoleStates.forEach(function (state) { s[state.name] = state.value; });
@@ -89,8 +90,16 @@ if (typeof window !== 'undefined' && typeof eoleContainer !== 'undefined') {
         });
         window.Repaint();
     }
-    function on_size() { updateLayout(); }
+    function on_size() {
+        updateLayout();
+        EoleDpiDiagnostics.sized();
+    }
     function on_notify_data(name, info) {
+        if (EoleScaling.onNotify(name, info)) return;
+        if (name === 'eole_dpi_diagnostics_request') {
+            if (eoleContainer === 'root') EoleDpiDiagnostics.report('root', info);
+            return;
+        }
         var state = eoleStates.find(function (s) { return s.name === name; });
         if (state) state.value = info;
         if (state || name === 'eole_layout_changed') updateLayout();

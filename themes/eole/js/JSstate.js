@@ -104,6 +104,43 @@ function RefreshLayout() {
 var main_panel_state = new oPanelSetting("main_panel_state", "MAINPANEL_", 0, 0, 4);
 var layout_state = new oPanelSetting("layout_state", "LAYOUT_", 0, 0, 1);
 
+// Experimental infrastructure only: no existing geometry or font consumes this.
+// 0 = Auto, 1..5 = 100%, 125%, 150%, 175%, 200%.
+var interface_scaling_mode = new oPanelSetting("interface_scaling_mode", "INTERFACESCALING_", 0, 0, 5, true, false);
+var EoleScaling = {
+    isValidMode: function (mode) {
+        return typeof mode === 'number' && isFinite(mode) && Math.floor(mode) === mode && mode >= 0 && mode <= 5;
+    },
+    getMode: function () {
+        var mode = interface_scaling_mode.getValue();
+        return this.isValidMode(mode) ? mode : 0;
+    },
+    getFactor: function () {
+        var mode = this.getMode();
+        if (mode !== 0) return [1, 1, 1.25, 1.5, 1.75, 2][mode];
+        try {
+            var dpi = window.DPI;
+            if (typeof dpi === 'number' && isFinite(dpi) && dpi > 0) return dpi / 96;
+        } catch (e) {}
+        return 1;
+    },
+    // Only for base logical dimensions, never window sizes, mouse coordinates or CUI fonts.
+    scale: function (logicalSize) {
+        return Math.round(logicalSize * this.getFactor());
+    },
+    setMode: function (mode) {
+        if (!this.isValidMode(mode)) return;
+        // Re-read the shared file before renaming (also handles a stale local value).
+        interface_scaling_mode.getFileValue();
+        interface_scaling_mode.setValue(mode, false);
+    },
+    onNotify: function (name, info) {
+        if (name !== 'interface_scaling_mode') return false;
+        if (this.isValidMode(info)) interface_scaling_mode.value = info;
+        return true;
+    }
+};
+
 var darklib_state = new oPanelSetting("darklib_state", "DARKLIB_", 0, 0, 1);
 var darkplaylist_state = new oPanelSetting("darkplaylist_state", "DARKPLAYLIST_", 0, 0, 1);
 var darkbio_state = new oPanelSetting("darkbio_state", "DARKBIO_", 0, 0, 1);

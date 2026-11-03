@@ -1,3 +1,4 @@
+include(fb.ProfilePath + 'themes\\eole\\js\\JSdpi_diagnostics.js');
 var colors = {};
 
 var properties = {
@@ -903,6 +904,7 @@ function set_main_btns_visibility(){
 }
 // -------------------------------- WSH Callbacks -------------------------------------------
 function on_size(w, h) {
+    EoleDpiDiagnostics.sized();
     ww = Math.max(w,globalProperties.miniMode_minwidth);
     wh = h;
 	var fullscreen =  g_uihacks.getFullscreenState();
@@ -1027,6 +1029,7 @@ function on_mouse_leave() {
 }
 
 function on_mouse_lbtn_down(x,y){
+    EoleDpiDiagnostics.clicked(x, y);
 	//if(g_cursor.x!=x || g_cursor.y!=y) on_mouse_move(x,y);
 	g_searchbox.on_mouse("lbtn_down", x, y);
 	all_btns.on_mouse("lbtn_down",x, y);
@@ -1977,6 +1980,13 @@ function draw_main_menu(x,y){
 	skin_settings_menu.AppendMenuSeparator();
 	skin_settings_menu.AppendMenuItem(MF_GRAYED, 0, "Eole v"+globalProperties.theme_version);
 
+    skin_settings_menu.AppendMenuItem(MF_STRING, 4999, "DPI diagnostics (console)");
+    var scalingMenu = window.CreatePopupMenu();
+    ['Automatic (DPI)', '100%', '125%', '150%', '175%', '200%'].forEach(function (label, mode) {
+        scalingMenu.AppendMenuItem(MF_STRING, 4900 + mode, label);
+    });
+    scalingMenu.CheckMenuRadioItem(4900, 4905, 4900 + EoleScaling.getMode());
+    scalingMenu.AppendTo(skin_settings_menu, MF_STRING, 'Interface scaling (experimental)');
 	skin_settings_menu.AppendTo(basemenu, MF_STRING, "Skin settings");
 
     menuman1.Init("file");
@@ -1998,6 +2008,13 @@ function draw_main_menu(x,y){
     idx = 0;
 
     idx = basemenu.TrackPopupMenu(x, y);
+
+    if (idx === 4999) {
+        var diagnosticRequest = String(new Date().getTime());
+        EoleDpiDiagnostics.report('TitleBar', diagnosticRequest);
+        window.NotifyOthers('eole_dpi_diagnostics_request', diagnosticRequest);
+    }
+    if (idx >= 4900 && idx <= 4905) EoleScaling.setMode(idx - 4900);
 
     switch (true) {
     case(idx >= 1001 && idx < 1201):
@@ -2379,6 +2396,7 @@ function on_focus(is_focused) {
 	g_searchbox.on_focus(is_focused)
 }
 function on_notify_data(name, info) {
+    if (EoleScaling.onNotify(name, info)) return;
     switch(name) {
 		case "use_ratings_file_tags":
 			globalProperties.use_ratings_file_tags = info;

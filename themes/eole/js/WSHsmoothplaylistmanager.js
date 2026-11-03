@@ -3034,6 +3034,7 @@ function g_sendResponse() {
 }
 
 function on_notify_data(name, info) {
+    if (EoleScaling.onNotify(name, info)) return;
     switch(name) {
         case "use_ratings_file_tags":
             globalProperties.use_ratings_file_tags = info;

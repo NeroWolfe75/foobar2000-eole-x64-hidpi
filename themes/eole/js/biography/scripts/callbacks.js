@@ -299,6 +299,7 @@ function on_mouse_wheel(step) {
 }
 
 function on_notify_data(name, info) {
+    if (EoleScaling.onNotify(name, info)) return;
 	let clone;
 	if (ui.id.local && name.startsWith('opt_')) {
 		clone = typeof info === 'string' ? String(info) : info;

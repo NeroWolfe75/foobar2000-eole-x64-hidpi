@@ -1022,6 +1022,7 @@ function on_mouse_lbtn_dblclk(x,y){
 }
 var returnGenre_Timer=false;
 function on_notify_data(name, info) {
+    if (EoleScaling.onNotify(name, info)) return;
     switch(name) {
 		case "use_ratings_file_tags":
 			globalProperties.use_ratings_file_tags = info;
