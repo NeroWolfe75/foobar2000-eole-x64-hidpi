@@ -147,6 +147,37 @@ var ww = 0, wh = 0;
 var caption_title_default = "No sound - Nothing played";
 var caption_title = caption_title_default;
 
+// Base geometry is captured once; every scale change starts from these values.
+var titleBarBases = [cSearchBoxMainLight, cSearchBoxCompact, cSearchBoxMainDark, cSearchBoxMini, btn].map(function (table) { return JSON.parse(JSON.stringify(table)); });
+function titlePx(value) { return EoleScaling.scale(value); }
+function resetTitleBarMetrics() {
+    [cSearchBoxMainLight, cSearchBoxCompact, cSearchBoxMainDark, cSearchBoxMini, btn].forEach(function (table, index) {
+        Object.keys(titleBarBases[index]).forEach(function (key) {
+            var value = titleBarBases[index][key];
+            table[key] = Array.isArray(value) ? value.map(titlePx) : titlePx(value);
+        });
+    });
+    properties.full_titlebar_height = properties.minimode_titlebar_height = titlePx(64);
+    properties.compact_titlebar_height = titlePx(36);
+    properties.compact_titlebar_big_height = titlePx(50);
+    Settings_width = titlePx(102);
+}
+function titleImage(image) {
+    return EoleScaling.getFactor() === 1 ? image : image.Resize(Math.max(1, titlePx(image.Width)), Math.max(1, titlePx(image.Height)), 2);
+}
+var titleBarRebuilding = false;
+function refreshTitleBarScale() {
+    on_mouse_leave();
+    g_tooltip.Deactivate();
+    resetTitleBarMetrics();
+    btn_initialized = false;
+    build_images();
+    buttons.ShowSearch.setVisibility(g_searchbox.hide);
+    titleBarRebuilding = true;
+    try { adapt_buttons_to_layout(); } finally { titleBarRebuilding = false; }
+    on_size(window.Width, window.Height);
+    window.Repaint();
+}
 var Settings_width = 102;
 var btn_initialized = false;
 
@@ -216,6 +247,7 @@ function build_images() {
 		mini_icon: gdi.Image(`${theme_img_path}\\icons\\${colors.icons_folder}\\minimode_icon.png`)
 	}
 
+	Object.keys(images).forEach(function (key) { images[key] = titleImage(images[key]); });
 	build_buttons();
 }
 
@@ -268,7 +300,7 @@ function get_colors(){
 			colors.settings_btn_line = GetGrey(255,45);
 			colors.search_line = GetGrey(255,35);
 		}
-		cSearchBox.marginBottom = 3;
+		cSearchBox.marginBottom = titlePx(3);
 	}
 	else {
 		colors.wallpaper_overlay = GetGrey(255,232);
@@ -567,13 +599,13 @@ function build_buttons(){
 				main_panel_state.setValue(4);
 				get_colors();g_searchbox.adapt_look_to_layout();
 			}, false,false,images.lyrics_img,images.lyrics_img,4, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
-			NowPlaying: new JSButton(-38, btn.top_m, btn.width_small_btns, btn.height, "", "nowplaying", "Hide/show right sidebar", function () {
+			NowPlaying: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "nowplaying", "Hide/show right sidebar", function () {
 				toggleNowPlayingState();
 			}, false, false,images.nowplaying_off_icon,images.nowplaying_off_icon,-1, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
-			ConfigLayout: new JSButton(-38, btn.top_m, btn.width_small_btns, btn.height, "", "Configlayout", "Configure Layout", function () {
+			ConfigLayout: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "Configlayout", "Configure Layout", function () {
 				draw_layout_menu(this.x+this.w,this.y+this.h-1);
 			}, false, false,images.config_layout_img,images.config_layout_img,-1, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),			
-			RightSidebar: new JSButton(-38, btn.top_m, btn.width_small_btns, btn.height, "", "rightsidebar", "Hide/show track infos", function () {
+			RightSidebar: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "rightsidebar", "Hide/show track infos", function () {
 				if(getNowPlayingState()==1) {
 					toggleTrackInfosState();
 				} else {
@@ -586,27 +618,27 @@ function build_buttons(){
 					}, 100);*/
 				}
 			}, false, false,images.nowplaying_off_icon,images.nowplaying_off_icon,-1, false, false, true),
-			Lightswitch: new JSButton(-38, btn.top_m, btn.width_small_btns, btn.height, "", "lightswitch", "Dark/light switch"+"\n"+"(double click to switch globally)", false, function () {
+			Lightswitch: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "lightswitch", "Dark/light switch"+"\n"+"(double click to switch globally)", false, function () {
 				previous_darkvalue = properties.darklayout;				
 				Lightswitch();
 			}, function () {
 				Lightswitch(true,!previous_darkvalue);
 			}, images.lightswitch_img,images.lightswitch_img,-1, false, false, true),
-			Fullscreen: new JSButton(-112, btn.top_m, btn.width_small_btns, btn.height, "", "fullscreen", "Fullscreen", function () {
+			Fullscreen: new JSButton(-titlePx(112), btn.top_m, btn.width_small_btns, btn.height, "", "fullscreen", "Fullscreen", function () {
 				g_uihacks.toggleFullscreen();
 			}, false,false,images.fullscreen_img,images.fullscreen_img,-1, false, false, true),
-			ShowSearch: new JSButton(-150, btn.top_m, btn.width_small_btns, btn.height, "", "search", "Show search input", function () {
+			ShowSearch: new JSButton(-titlePx(150), btn.top_m, btn.width_small_btns, btn.height, "", "search", "Show search input", function () {
 				toggleSearch();
 				g_cursor.setCursor(IDC_ARROW,2);
 			}, false,false,images.search_toggle_img,images.search_toggle_img,-1, false, false, true),
-			Settings: new JSButton(2, -1, Settings_width, btn.height-3, "Foobar", "Foobar", "Main menu", function () {
+			Settings: new JSButton(titlePx(2), -titlePx(1), Settings_width, btn.height-titlePx(3), "Foobar", "Foobar", "Main menu", function () {
 				g_tooltip.Deactivate();
-				draw_main_menu(0, 28);
+				draw_main_menu(0, titlePx(28));
 			}, false,false,((compact_titlebar.isEqual(2) && layout_state.isEqual(0))?images.global_settings_big_img:images.global_settings_img),((compact_titlebar.isEqual(2) && layout_state.isEqual(0))?images.global_settings_big_img:images.global_settings_img),-1, false, false, false),
-			Close: new JSButton(-45, 0, 45, 29, "", "close", "", false, function () {
+			Close: new JSButton(-titlePx(45), 0, titlePx(45), titlePx(29), "", "close", "", false, function () {
 				fb.Exit();
 			},false,images.nowplaying_on_hover_icon,images.nowplaying_on_hover_icon_hover,-1,false,RGB(232,17,35),true),
-			Max: new JSButton(-90, 0, 45, 29, "", "max", "Maximize / Main player", false, function () {
+			Max: new JSButton(-titlePx(90), 0, titlePx(45), titlePx(29), "", "max", "Maximize / Main player", false, function () {
 				if(layout_state.isEqual(1)){
 					toggleLayoutMode();get_colors();g_searchbox.adapt_look_to_layout();
 					this.changeState(ButtonStates.normal);
@@ -617,34 +649,35 @@ function build_buttons(){
 						g_uihacks.setMainWindowState(WindowState.Normal);
 				}
 			},false,images.max_icon,images.max_icon,-1,false,colors.titlebar_btn_hover_bg,true),
-			Mini: new JSButton(-135, 0, 45, 29, "", "mini", "Mini player", false, function () {
+			Mini: new JSButton(-titlePx(135), 0, titlePx(45), titlePx(29), "", "mini", "Mini player", false, function () {
 				toggleLayoutMode();get_colors();g_searchbox.adapt_look_to_layout();
 			},false,images.mini_icon,images.mini_icon,-1,false,colors.titlebar_btn_hover_bg,true),
-			Reduce: new JSButton(-180, 0, 45, 29, "", "reduce", "", false, function () {
+			Reduce: new JSButton(-titlePx(180), 0, titlePx(45), titlePx(29), "", "reduce", "", false, function () {
 				g_uihacks.setMainWindowState(WindowState.Minimized);
 			},false,images.reduce_icon,images.reduce_icon,-1,false,colors.titlebar_btn_hover_bg,true)
 		}
 
+        Object.keys(buttons).forEach(function (key) { buttons[key].scaleGeometry = titlePx; });
 		all_btns = new JSButtonGroup("top-left", 0, 0, 'all_btns', false);
 		all_btns.addButtons(buttons, [0,0,0,0]);
 
 		topleft_btns = new JSButtonGroup("top-left", 0, 0, 'topleft_btns', true);
 		topleft_btns.addButtons([buttons.Settings], [0,0,0,0]);
-		topleft_btns.setPadding([0,7,0,2]);
+		topleft_btns.setPadding([0,titlePx(7),0,titlePx(2)]);
 
 		main_panel_btns = new JSButtonGroup("top-left", btn.left_m, btn.top_m, 'main_panel_btns', true);
-		main_panel_btns.addButtons([buttons.Library,buttons.Playlists,buttons.Artist_Bio,buttons.Lyrics,buttons.Visualization], [0,btn.margin+2,0,0]);
+		main_panel_btns.addButtons([buttons.Library,buttons.Playlists,buttons.Artist_Bio,buttons.Lyrics,buttons.Visualization], [0,btn.margin+titlePx(2),0,0]);
 		main_panel_btns.setPadding(btn.padding);
 
 		window_btns = new JSButtonGroup("top-right", 0, 0, 'window_btns', false);
 		window_btns.addButtons([buttons.Close,buttons.Max,buttons.Mini,buttons.Reduce], [0,0,0,0]);
 
-		additional_btns = new JSButtonGroup("top-right", 11, btn.top_m, 'additional_btns', true);
-		additional_btns.addButtons([buttons.NowPlaying,buttons.ConfigLayout,buttons.RightSidebar,buttons.Fullscreen,buttons.Lightswitch,buttons.ShowSearch], [0,9,0,0]);
+		additional_btns = new JSButtonGroup("top-right", titlePx(11), btn.top_m, 'additional_btns', true);
+		additional_btns.addButtons([buttons.NowPlaying,buttons.ConfigLayout,buttons.RightSidebar,buttons.Fullscreen,buttons.Lightswitch,buttons.ShowSearch], [0,titlePx(9),0,0]);
 
-		compact_btns = new JSButtonGroup("top-left", 0, -1, 'compact_btns', true);
+		compact_btns = new JSButtonGroup("top-left", 0, -titlePx(1), 'compact_btns', true);
 		compact_btns.addButtons([buttons.Settings,buttons.NowPlaying,buttons.ConfigLayout,buttons.RightSidebar,buttons.Lightswitch,buttons.Fullscreen,buttons.ShowSearch], [0,0,0,0]);
-		compact_btns.addButtons([buttons.Library], [0,0,0,btn.margin+5]);
+		compact_btns.addButtons([buttons.Library], [0,0,0,btn.margin+titlePx(5)]);
 		compact_btns.addButtons([buttons.Playlists,buttons.Artist_Bio,buttons.Lyrics,buttons.Visualization], [0,0,0,btn.margin]);
 	}
 }
@@ -736,23 +769,23 @@ function adapt_buttons_to_layout(){
 			buttons.Lightswitch.setVisibility(false);
 		else buttons.Lightswitch.setVisibility(true);
 
-		additional_btns.x = 5;
+		additional_btns.x = titlePx(5);
 
-		topleft_btns.setBtnsHeight(btn.height-4);
-		topleft_btns.setPadding([0,7,0,2]);
-		additional_btns.setBtnsHeight(btn.height-1);
+		topleft_btns.setBtnsHeight(btn.height-titlePx(4));
+		topleft_btns.setPadding([0,titlePx(7),0,titlePx(2)]);
+		additional_btns.setBtnsHeight(btn.height-titlePx(1));
 		additional_btns.setBtnsWidth(btn.width_small_btns_compact);
-		cSearchBoxMini.marginRight = ((properties.showLightswitchBtn)?32:0);
+		cSearchBoxMini.marginRight = ((properties.showLightswitchBtn)?titlePx(32):0);
 
-		buttons.Close.w = 36;
-		window_btns.setBtnsHeight(28);
-		buttons.Max.w = buttons.Reduce.w = 32;
+		buttons.Close.w = titlePx(36);
+		window_btns.setBtnsHeight(titlePx(28));
+		buttons.Max.w = buttons.Reduce.w = titlePx(32);
 
 		if(properties.tracktitle_ontop || properties.mini_mainmenu_button) {
-			buttons.Settings.w = buttons.Settings.N_img.Width+3;
+			buttons.Settings.w = buttons.Settings.N_img.Width+titlePx(3);
 			buttons.Settings.displayLabel(false);
 		} else {
-			buttons.Settings.w = 41+buttons.Settings.N_img.Width+btn.padding/2;
+			buttons.Settings.w = titlePx(41)+buttons.Settings.N_img.Width+btn.padding[1]/2;
 			buttons.Settings.displayLabel(true);
 		}
 	} else {
@@ -785,56 +818,56 @@ function adapt_buttons_to_layout(){
 			buttons.NowPlaying.setVisibility(false);
 		else buttons.NowPlaying.setVisibility(true);
 
-		additional_btns.x = 14;
+		additional_btns.x = titlePx(14);
 
 		if(compact_titlebar.isEqual(2))
-			window_btns.setBtnsWidth(50);
+			window_btns.setBtnsWidth(titlePx(50));
 		else
-			window_btns.setBtnsWidth(45);			
+			window_btns.setBtnsWidth(titlePx(45));
 		if(properties.mini_mainmenu_button) {
-			buttons.Settings.w = buttons.Settings.N_img.Width+5+(compact_titlebar.isEqual(2)?19:0);
+			buttons.Settings.w = buttons.Settings.N_img.Width+titlePx(5)+(compact_titlebar.isEqual(2)?titlePx(19):0);
 			buttons.Settings.displayLabel(false);
 		} else {
-			buttons.Settings.w = 43+buttons.Settings.N_img.Width+btn.padding/2;
+			buttons.Settings.w = titlePx(43)+buttons.Settings.N_img.Width+btn.padding[1]/2;
 			buttons.Settings.displayLabel(true);
 		}
 		if(compact_titlebar.isActive()) {
 			//properties.showPanelBtnText = false;
-			compact_btns.setBtnsHeight(btn.height+4);
+			compact_btns.setBtnsHeight(titlePx(compact_titlebar.isEqual(2) ? 50 : 36) + titlePx(1));
 			if(compact_titlebar.isEqual(1)){
-				topleft_btns.setPadding([0,8,0,4]);
-				window_btns.setBtnsHeight(36);
+				topleft_btns.setPadding([0,titlePx(8),0,titlePx(4)]);
+				window_btns.setBtnsHeight(titlePx(36));
 				additional_btns.setBtnsWidth(btn.width_small_btns_compact);
 			} else {		
-				topleft_btns.setPadding([0,18,0,14]);
+				topleft_btns.setPadding([0,titlePx(18),0,titlePx(14)]);
 				if(properties.mini_mainmenu_button) {
-					topleft_btns.setPadding([0,18,0,14]);					
+					topleft_btns.setPadding([0,titlePx(18),0,titlePx(14)]);
 					topleft_btns.imgXAdjust(0);
 				} else {
-					topleft_btns.setPadding([0,18,0,18]);					
-					topleft_btns.imgXAdjust(-4);						
+					topleft_btns.setPadding([0,titlePx(18),0,titlePx(18)]);
+					topleft_btns.imgXAdjust(-titlePx(4));
 				}
-				window_btns.setBtnsHeight(50);		
+				window_btns.setBtnsHeight(titlePx(50));
 				additional_btns.setBtnsWidth(btn.width_small_btns_compact_big);				
 			}
 			
 		} else {
 			//properties.showPanelBtnText = true;
-			topleft_btns.setBtnsHeight(btn.height-3);
-			topleft_btns.setPadding([0,7,0,2]);
-			main_panel_btns.x = 17;
-			main_panel_btns.setBtnsHeight(btn.height);
-			additional_btns.setBtnsHeight(btn.height);
-			window_btns.setBtnsHeight(29);
+			topleft_btns.setBtnsHeight(btn.height-titlePx(3));
+			topleft_btns.setPadding([0,titlePx(7),0,titlePx(2)]);
+			main_panel_btns.x = titlePx(17);
+			main_panel_btns.setBtnsHeight(titlePx(64) - main_panel_btns.y);
+			additional_btns.setBtnsHeight(titlePx(64) - additional_btns.y);
+			window_btns.setBtnsHeight(titlePx(29));
 			additional_btns.setBtnsWidth(btn.width_small_btns);
 		}
-		cSearchBoxMainDark.marginRight = cSearchBoxMainLight.marginRight = 18 + additional_btns.getWidth(true) - (!properties.alwaysShowSearch?buttons.ShowSearch.w+5:0);
+		cSearchBoxMainDark.marginRight = cSearchBoxMainLight.marginRight = titlePx(18) + additional_btns.getWidth(true) - (!properties.alwaysShowSearch?buttons.ShowSearch.w+titlePx(5):0);
 
 		if(!properties.showRightSidebarBtn && !properties.showLightswitchBtn && !properties.showFullscreenBtn && !properties.showNowPlayingBtn && !properties.showConfigLayoutBtn){
-			cSearchBoxMainLight.marginRight -= 10;
-			cSearchBoxMainDark.marginRight -= 10;
+			cSearchBoxMainLight.marginRight -= titlePx(10);
+			cSearchBoxMainDark.marginRight -= titlePx(10);
 		}
-		main_panel_btns.txtYAdjust(compact_titlebar.isEqual(2)?0:1);
+		main_panel_btns.txtYAdjust(compact_titlebar.isEqual(2)?0:titlePx(1));
 		if(properties.toUpperCase) main_panel_btns.toUpperCase(true);
 		if(!properties.showPanelBtnText) main_panel_btns.displayLabel(false);
 	}
@@ -844,11 +877,11 @@ function adapt_buttons_to_layout(){
 }
 function SetCaptionTitleSize(){
 	if(layout_state.isEqual(1)) {
-		caption_title_x = topleft_btns.getWidth()+15;
-		caption_title_w = window.Width-window_btns.getWidth()-topleft_btns.getWidth()-20;
+		caption_title_x = topleft_btns.getWidth()+titlePx(15);
+		caption_title_w = window.Width-window_btns.getWidth()-topleft_btns.getWidth()-titlePx(20);
 	} else {
-		caption_title_x = topleft_btns.getWidth()+13;
-		caption_title_w = window.Width-window_btns.getWidth()-topleft_btns.getWidth()-20;
+		caption_title_x = topleft_btns.getWidth()+titlePx(13);
+		caption_title_w = window.Width-window_btns.getWidth()-topleft_btns.getWidth()-titlePx(20);
 	}
 }
 function oPanel(name, firstPaintCallback){
@@ -866,6 +899,14 @@ function oPanel(name, firstPaintCallback){
 	};
 }
 function drawAllButtons(gr) {
+    // Measure text in physical pixels before deciding which tabs fit.
+    Object.keys(buttons).forEach(function (key) {
+        var button = buttons[key];
+        if (button.calculate_size && button.label !== "") button.calculateSize(gr);
+        button.calculate_size = false;
+    });
+    g_searchbox.on_size();
+    set_main_btns_visibility();
 	if(compact_titlebar.isActive() && layout_state.isEqual(0)){
 		window_btns.draw(gr);
 		compact_btns.draw(gr);
@@ -887,26 +928,30 @@ function set_main_btns_visibility(){
 		return;
 	}
 
-	if(!g_searchbox.hide) var searchbox_width = cSearchBox.width;
-	else var searchbox_width = 0;
-
-	if(properties.show_visualization){
-		if(ww-cSearchBox.marginRight-searchbox_width<btn.left_m+btn.width*5+btn.padding*4) buttons.Visualization.setVisibility(false);
-		else buttons.Visualization.setVisibility(true);
-	}
-	if(ww-cSearchBox.marginRight-searchbox_width<btn.left_m+btn.width*4+btn.padding*3) buttons.Lyrics.setVisibility(false);
-	else buttons.Lyrics.setVisibility(true);
-	if(ww-cSearchBox.marginRight-searchbox_width<btn.left_m+btn.width*3+btn.padding*2) buttons.Artist_Bio.setVisibility(false);
-	else buttons.Artist_Bio.setVisibility(true);
-	if(ww-cSearchBox.marginRight-searchbox_width<btn.left_m+btn.width*2+btn.padding*1) buttons.Playlists.setVisibility(false);
-	else buttons.Playlists.setVisibility(true);
-	buttons.Library.setVisibility(true);
+    var compact = compact_titlebar.isActive();
+    var group = compact ? compact_btns : main_panel_btns;
+    var right = compact ? ww - window_btns.getWidth(true) : ww - cSearchBox.marginRight - (g_searchbox.hide ? 0 : g_searchbox.w);
+    var x = group.x;
+    if (compact) {
+        [buttons.Settings, buttons.NowPlaying, buttons.ConfigLayout, buttons.RightSidebar, buttons.Lightswitch, buttons.Fullscreen, buttons.ShowSearch].forEach(function (button) {
+            if (button.visible) x += button.w;
+        });
+    }
+    var fits = true;
+    [buttons.Library, buttons.Playlists, buttons.Artist_Bio, buttons.Lyrics, buttons.Visualization].forEach(function (button) {
+        var margins = group.buttons[button.name].margins;
+        if (button === buttons.Visualization && !properties.show_visualization) { button.setVisibility(false); return; }
+        x += margins[3] + button.w;
+        fits = fits && x <= right;
+        button.setVisibility(fits);
+        x += margins[1];
+    });
 }
 // -------------------------------- WSH Callbacks -------------------------------------------
 function on_size(w, h) {
     EoleDpiDiagnostics.sized();
-    ww = Math.max(w,globalProperties.miniMode_minwidth);
-    wh = h;
+    ww = typeof w === 'number' ? w : window.Width;
+    wh = typeof h === 'number' ? h : window.Height;
 	var fullscreen =  g_uihacks.getFullscreenState();
 	var mainWindowState =  g_uihacks.getMainWindowState();
 	if(layout_state.isEqual(0)){
@@ -928,20 +973,20 @@ function SetPseudoCaption(){
 	if(layout_state.isEqual(0)) {
 		if(!compact_titlebar.isActive()){
 			var topleft_btns_w = topleft_btns.getWidth();
-			g_uihacks.SetPseudoCaption(topleft_btns_w, 8, ww-280, 28);
+			g_uihacks.SetPseudoCaption(topleft_btns_w, titlePx(8), ww-titlePx(280), titlePx(28));
 		} else {
 			if(g_searchbox.hide) {
 				var compact_btns_w = compact_btns.getWidth();
 				var window_btns_w = window_btns.getWidth();
-				g_uihacks.SetPseudoCaption(compact_btns_w, 8, ww - compact_btns_w - window_btns_w, (compact_titlebar.isEqual(2)?42:28));
+				g_uihacks.SetPseudoCaption(compact_btns_w, titlePx(8), ww - compact_btns_w - window_btns_w, titlePx(compact_titlebar.isEqual(2)?42:28));
 			} else {
-				g_uihacks.SetPseudoCaption(0, 8, 0, 28);
+				g_uihacks.SetPseudoCaption(0, titlePx(8), 0, titlePx(28));
 			}
 		}
 	} else {
 		var window_btns_w = window_btns.getWidth();
 		var topleft_btns_w = topleft_btns.getWidth();
-		g_uihacks.SetPseudoCaption(topleft_btns_w, 8, ww - window_btns_w - topleft_btns_w, 28);
+		g_uihacks.SetPseudoCaption(topleft_btns_w, titlePx(8), ww - window_btns_w - topleft_btns_w, titlePx(28));
 	}
 }
 function on_paint(gr) {
@@ -973,7 +1018,7 @@ function on_paint(gr) {
 	g_panel.draw();
 
 	if(properties.tracktitle_ontop && !(compact_titlebar.isActive() && layout_state.isEqual(0))){
-		gr.GdiDrawText(caption_title, g_font.normal, colors.normal_txt, caption_title_x, 0, caption_title_w, 29, DT_LEFT| DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+		gr.GdiDrawText(caption_title, g_font.normal, colors.normal_txt, caption_title_x, 0, Math.max(0, caption_title_w), titlePx(29), DT_LEFT| DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
 	}
 
 	if(layout_state.isEqual(0)){
@@ -2014,7 +2059,7 @@ function draw_main_menu(x,y){
         EoleDpiDiagnostics.report('TitleBar', diagnosticRequest);
         window.NotifyOthers('eole_dpi_diagnostics_request', diagnosticRequest);
     }
-    if (idx >= 4900 && idx <= 4905) EoleScaling.setMode(idx - 4900);
+    if (idx >= 4900 && idx <= 4905) { EoleScaling.setMode(idx - 4900); refreshTitleBarScale(); }
 
     switch (true) {
     case(idx >= 1001 && idx < 1201):
@@ -2396,7 +2441,7 @@ function on_focus(is_focused) {
 	g_searchbox.on_focus(is_focused)
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { refreshTitleBarScale(); return; }
     switch(name) {
 		case "use_ratings_file_tags":
 			globalProperties.use_ratings_file_tags = info;
@@ -2617,18 +2662,21 @@ oSearch = function() {
 	this.repaint = function() {window.Repaint()}
     this.getImages = function() {
 		var gb;
-        var button_size = 18;
+        var button_size = titlePx(18);
 		this.images.search_icon = gdi.Image(theme_img_path  + "\\icons\\"+colors.icons_folder+"\\search_icon.png");
+        this.images.search_icon = titleImage(this.images.search_icon);
 		this.search_bt = new button(this.images.search_icon, this.images.search_icon, this.images.search_icon,"search_bt","Search whole library");
 
 		this.images.search_history_icon = gdi.Image(theme_img_path  + "\\icons\\"+colors.icons_folder+"\\search_history.png");
+        this.images.search_history_icon = titleImage(this.images.search_history_icon);
 		this.images.search_history_hover_icon = gdi.Image(theme_img_path  + "\\icons\\"+colors.icons_folder+"\\search_history_hover.png");
+        this.images.search_history_hover_icon = titleImage(this.images.search_history_hover_icon);
 		this.search_history_bt = new button(this.images.search_history_icon, this.images.search_history_hover_icon, this.images.search_history_hover_icon,"search_history_bt","Search history");
 
         this.images.resetIcon_off = gdi.CreateImage(button_size, button_size);
         gb = this.images.resetIcon_off.GetGraphics();
             gb.SetSmoothingMode(2);
-			var resetIcon_off_size=5;
+			var resetIcon_off_size=titlePx(5);
             gb.DrawLine(resetIcon_off_size, resetIcon_off_size, button_size-resetIcon_off_size, button_size-resetIcon_off_size, 1.0, colors.search_reset_icon);
             gb.DrawLine(resetIcon_off_size, button_size-resetIcon_off_size, button_size-resetIcon_off_size, resetIcon_off_size, 1.0, colors.search_reset_icon);
             gb.SetSmoothingMode(0);
@@ -2637,7 +2685,7 @@ oSearch = function() {
         this.images.resetIcon_ov = gdi.CreateImage(button_size, button_size);
         gb = this.images.resetIcon_ov.GetGraphics();
             gb.SetSmoothingMode(2);
-			var resetIcon_ov_size=3;
+			var resetIcon_ov_size=titlePx(3);
             gb.DrawLine(resetIcon_ov_size, resetIcon_ov_size, button_size-resetIcon_ov_size, button_size-resetIcon_ov_size, 1.0, colors.search_reset_icon);
             gb.DrawLine(resetIcon_ov_size, button_size-resetIcon_ov_size, button_size-resetIcon_ov_size, resetIcon_ov_size, 1.0, colors.search_reset_icon);
             gb.SetSmoothingMode(0);
@@ -2646,7 +2694,7 @@ oSearch = function() {
         this.images.resetIcon_dn = gdi.CreateImage(button_size, button_size);
         gb = this.images.resetIcon_dn.GetGraphics();
             gb.SetSmoothingMode(2);
-			var resetIcon_dn_size=5;
+			var resetIcon_dn_size=titlePx(5);
             gb.DrawLine(resetIcon_dn_size, resetIcon_dn_size, button_size-resetIcon_dn_size, button_size-resetIcon_dn_size, 1.0, RGB(255,50,50));
             gb.DrawLine(resetIcon_dn_size, button_size-resetIcon_dn_size, button_size-resetIcon_dn_size, resetIcon_dn_size, 1.0, RGB(255,50,50));
             gb.SetSmoothingMode(0);
@@ -2661,17 +2709,19 @@ oSearch = function() {
 		this.getImages();
     };
 
+    this.hasRoom = function() { return this.w >= cSearchBox.paddingLeft + cSearchBox.paddingRight + titlePx(10) && this.h > 0; };
     this.setSize = function(w, h, font_size) {
-		this.w = w;
-		this.h = h;
-        this.inputbox.setSize(w-this.images.search_history_icon.Width*4.5, h-cSearchBox.paddingTop-cSearchBox.paddingBottom, font_size);
+		this.w = Math.max(0, w);
+		this.h = Math.max(0, h);
+        this.inputbox.setSize(Math.max(titlePx(2)+1, w-this.images.search_history_icon.Width*4.5), Math.max(0, h-cSearchBox.paddingTop-cSearchBox.paddingBottom), font_size);
+        this.inputbox.right_margin = titlePx(2);
     };
 	this.on_size = function() {
 		if(layout_state.isEqual(0) && compact_titlebar.isActive()){
 			var btns_width = ((properties.showLightswitchBtn)?buttons.Lightswitch.w:0) + ((properties.showConfigLayoutBtn)?buttons.ConfigLayout.w:0) + ((properties.showRightSidebarBtn)?buttons.RightSidebar.w:0) + ((properties.showFullscreenBtn)?buttons.Fullscreen.w:0) + ((properties.showNowPlayingBtn)?buttons.NowPlaying.w:0);
-			this.setSize(ww - window_btns.getWidth() - buttons.Settings.w - 10 - btns_width, wh-cSearchBox.marginTop-cSearchBox.marginBottom, g_fsize);
+			this.setSize(ww - window_btns.getWidth() - buttons.Settings.w - titlePx(10) - btns_width, wh-cSearchBox.marginTop-cSearchBox.marginBottom, g_fsize);
 		} else if(layout_state.isEqual(0)){
-			this.setSize(cSearchBox.width, wh-cSearchBox.marginTop-cSearchBox.marginBottom, g_fsize);
+			this.setSize(Math.min(cSearchBox.width, ww-cSearchBox.marginRight-cSearchBox.marginLeft), wh-cSearchBox.marginTop-cSearchBox.marginBottom, g_fsize);
 		} else {
 			this.setSize(ww-cSearchBox.marginRight-cSearchBox.marginLeft, wh-cSearchBox.marginTop-cSearchBox.marginBottom, g_fsize);
 		}
@@ -2681,6 +2731,7 @@ oSearch = function() {
 		this.on_size();
 	}
 	this.toggleVisibility = function(new_state) {
+        if (titleBarRebuilding) return;
 		if(typeof new_state !== 'undefined') this.hide = !new_state;
 		else this.hide = !this.hide;
 		if(!this.hide) {
@@ -2741,19 +2792,19 @@ oSearch = function() {
 	this.draw = function(gr, x, y) {
 		this.x = x;
 		this.y = y;
-		if(this.hide) return;
+		if(this.hide || !this.hasRoom()) return;
 
 		/*if(this.isHoverHistory){
 			gr.DrawImage(this.images.search_history_hover_icon, this.x+this.w-Math.round(cSearchBox.paddingRight/2 + this.images.search_history_icon.Width/2), this.y+Math.round(this.h/2 - this.images.search_history_icon.Height/2), this.images.search_history_hover_icon.Width, this.images.search_history_hover_icon.Height, 0, 0, this.images.search_history_hover_icon.Width, this.images.search_history_hover_icon.Height,0,255);
 		} else {
 			gr.DrawImage(this.images.search_history_icon, this.x+this.w-Math.round(cSearchBox.paddingRight/2 + this.images.search_history_icon.Width/2), this.y+Math.round(this.h/2 - this.images.search_history_icon.Height/2), this.images.search_history_icon.Width, this.images.search_history_icon.Height, 0, 0, this.images.search_history_icon.Width, this.images.search_history_hover_icon.Height,0,255);
 		}*/
-		this.search_history_bt.draw(gr, this.x+this.w-Math.round(cSearchBox.paddingRight/2 + this.images.search_history_icon.Width/2), this.y+Math.round(this.h/2 - this.images.search_history_icon.Height/2)-2, 255);
+		this.search_history_bt.draw(gr, this.x+this.w-Math.round(cSearchBox.paddingRight/2 + this.images.search_history_icon.Width/2), this.y+Math.round(this.h/2 - this.images.search_history_icon.Height/2)-titlePx(2), 255);
 
         if(this.inputbox.text.length > 0 || (!(properties.alwaysShowSearch && !compact_titlebar.isActive()) && layout_state.isEqual(0))) {
-            this.reset_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-1, this.y+Math.floor((this.h-cSearchBox.paddingBottom)/2-this.reset_bt.img[0].Height/2)+2 + (compact_titlebar.isActive()?1:0), 255);
+            this.reset_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-titlePx(1), this.y+Math.floor((this.h-cSearchBox.paddingBottom)/2-this.reset_bt.img[0].Height/2)+titlePx(2) + (compact_titlebar.isActive()?titlePx(1):0), 255);
         } else {
-			this.search_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-4, this.y+Math.floor((this.h-cSearchBox.paddingBottom)/2-this.images.search_icon.Height/2)+2, 255);
+			this.search_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-titlePx(4), this.y+Math.floor((this.h-cSearchBox.paddingBottom)/2-this.images.search_icon.Height/2)+titlePx(2), 255);
         };
 
 		this.inputbox.draw(gr, this.x+cSearchBox.paddingLeft, this.y+cSearchBox.paddingTop, 0, 0);
@@ -2761,8 +2812,8 @@ oSearch = function() {
 			//gr.FillSolidRect(this.x, this.y-2, this.w, 1, colors.search_line); //top line
 			//gr.FillSolidRect(this.x, this.y+this.h - 1, this.w, 1, colors.search_line); //bottom line
 			//gr.FillSolidRect(this.x, this.y, 1, this.h-1, colors.search_line); //left line
-			var grad_width = 10;
-			var grad_hadd = 2;
+			var grad_width = titlePx(10);
+			var grad_hadd = titlePx(2);
 			gr.FillSolidRect(this.x+this.w-1, this.y+1+grad_width-grad_hadd, 1, this.h-2-grad_width+grad_hadd, colors.search_line); //right line
 			gr.FillGradRect(this.x+this.w-1, this.y+1-grad_hadd, 1, grad_width, 90, colors.normal_bg, colors.search_line, 1.0); //right line
 		}
@@ -2774,6 +2825,7 @@ oSearch = function() {
 		g_searchbox.repaint();
 	}
     this.on_mouse = function(event, x, y, delta) {
+        if (!this.hasRoom() && event !== "leave") { this.isHover = false; return; }
         switch(event) {
             case "lbtn_down":
 				if(this.isHover){
@@ -3038,6 +3090,7 @@ function toggleBlurWallpaper(wallpaper_blur_state){
 	window.Repaint();
 }
 function on_init(){
+    resetTitleBarMetrics();
 	if(!properties.show_visualization && main_panel_state.isEqual(3)) main_panel_state.setValue(0);
 	if(properties.Remember_previous_state && main_panel_state.isEqual(3)) {
 		main_panel_state.setValue(0);
