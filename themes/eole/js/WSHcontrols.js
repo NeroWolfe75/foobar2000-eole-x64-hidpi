@@ -188,6 +188,57 @@ var wait_for_randomization = false;
 var old_playback_order = 0;
 var current_played_track = null;
 var showTitleTooltip = false
+// Only logical geometry is scaled; mouse coordinates and CUI fonts stay physical.
+function controlsPx(value) { return EoleScaling.scale(value); }
+function resetControlsMetrics() {
+    global_top_m = button_top_m = controlsPx(15);
+    buttons_right_top_m = controlsPx(19);
+    button_left_m = controlsPx(28);
+    button_right_m = controlsPx(60);
+    button_width = controlsPx(32);
+    button_padding = controlsPx(14);
+    mini_btns.button_width = mini_btns.button_left_m = controlsPx(20);
+    mini_btns.button_top_m = controlsPx(8);
+    [progress_vars, volume_vars].forEach(function (bar) {
+        bar.ellipse_border_size = controlsPx(1);
+        bar.ellipse_diameter_hover = controlsPx(15);
+        bar.ellipse_diameter_start = bar.ellipse_diameter = controlsPx(10);
+        bar.ellipse_line_width = 1.55 * EoleScaling.getFactor();
+        bar.height_start = bar.height_hover = bar.height = controlsPx(2);
+        bar.ellipse_margin_top = -Math.ceil(bar.ellipse_diameter / 2);
+    });
+    volume_vars.margin_top = controlsPx(35);
+    volume_vars.margin_right = controlsPx(40);
+    volume_vars.margin_left = 0;
+    volume_vars.width = controlsPx(154);
+}
+function cancelControlsDrag() {
+    // Cancel a drag in the old coordinate system, including its pending seek.
+    if (drag_timer) { clearTimeout(drag_timer); drag_timer = false; }
+    progress_vars.drag = volume_vars.drag = false;
+    btn_down = false;
+    cur_btn = down_btn = null;
+    g_tooltip.Deactivate();
+    g_cursor.onMouse("leave", -1, -1);
+}
+function refreshControlsScale() {
+    cancelControlsDrag();
+    resetControlsMetrics();
+    ResetProgress();
+    ResetVolume();
+    build_images();
+    adapt_display_to_layout();
+    showVolumeSlider(VolumeSliderActive);
+    g_panel.on_font_changed();
+    on_size(window.Width, window.Height);
+    window.Repaint();
+}
+function controlsHasSecondLine() {
+    return !mini_controlbar.isActive() && properties.showTrackInfo && g_text_second_line.length > 0;
+}
+function controlsProgressTop() {
+    return progress_margin_top + (controlsHasSecondLine() ? controlsPx(10) - controlsPx(4) : 0);
+}
 function calculate_volume_ellipse_vars(hover_state){
 	if(hover_state && properties.cursor_style!=2) volume_vars.ellipse_diameter=volume_vars.ellipse_diameter_hover;
 	else volume_vars.ellipse_diameter=volume_vars.ellipse_diameter_start;
@@ -289,28 +340,29 @@ function build_images(){
 	rating5_img_hover = gdi.Image(theme_img_path + "\\" + theme_path + "\\rating_5_hover.png");
 	rating5_img = gdi.Image(theme_img_path + "\\" + theme_path + "\\rating_5.png");
 
-	slider_cursor = gdi.CreateImage(volume_vars.ellipse_diameter_start+3, volume_vars.ellipse_diameter_start+3);
+    volume_popup_img = EoleScaling.getFactor() === 1 ? volume3_img : volume3_img.Resize(controlsPx(volume3_img.Width), controlsPx(volume3_img.Height), 2);
+	slider_cursor = gdi.CreateImage(volume_vars.ellipse_diameter_start+controlsPx(3), volume_vars.ellipse_diameter_start+controlsPx(3));
 	gb = slider_cursor.GetGraphics();
 		gb.SetSmoothingMode(2);
 		if(properties.cursor_style==1 || properties.cursor_style==2) {
-			gb.FillEllipse(1,1,volume_vars.ellipse_diameter_start+1,volume_vars.ellipse_diameter_start+1,volumeOncolor);
+			gb.FillEllipse(controlsPx(1),controlsPx(1),volume_vars.ellipse_diameter_start+controlsPx(1),volume_vars.ellipse_diameter_start+controlsPx(1),volumeOncolor);
 		} else if(properties.cursor_style==0) {
-			gb.DrawEllipse(1,1,volume_vars.ellipse_diameter_start,volume_vars.ellipse_diameter_start,volume_vars.ellipse_line_width, volumeOncolor);
-			gb.FillEllipse(1+volume_vars.ellipse_border_size,1+volume_vars.ellipse_border_size,volume_vars.ellipse_diameter_start-volume_vars.ellipse_border_size*2,volume_vars.ellipse_diameter_start-volume_vars.ellipse_border_size*2,colors.ellipse_inner);
+			gb.DrawEllipse(controlsPx(1),controlsPx(1),volume_vars.ellipse_diameter_start,volume_vars.ellipse_diameter_start,volume_vars.ellipse_line_width, volumeOncolor);
+			gb.FillEllipse(controlsPx(1)+volume_vars.ellipse_border_size,controlsPx(1)+volume_vars.ellipse_border_size,volume_vars.ellipse_diameter_start-volume_vars.ellipse_border_size*2,volume_vars.ellipse_diameter_start-volume_vars.ellipse_border_size*2,colors.ellipse_inner);
 		}
 		gb.SetSmoothingMode(0);
 	slider_cursor.ReleaseGraphics(gb);
 
 	if(properties.cursor_style==0 || properties.cursor_style==1) var diameter_hover = volume_vars.ellipse_diameter_hover;
 	else if(properties.cursor_style==2) var diameter_hover = volume_vars.ellipse_diameter;
-	slider_cursor_hover = gdi.CreateImage(diameter_hover+3, diameter_hover+3);
+	slider_cursor_hover = gdi.CreateImage(diameter_hover+controlsPx(3), diameter_hover+controlsPx(3));
 	gb = slider_cursor_hover.GetGraphics();
 		gb.SetSmoothingMode(2);
 		if(properties.cursor_style==1 || properties.cursor_style==2) {
-			gb.FillEllipse(1,1,diameter_hover+1,diameter_hover+1,volumeOncolor);
+			gb.FillEllipse(controlsPx(1),controlsPx(1),diameter_hover+controlsPx(1),diameter_hover+controlsPx(1),volumeOncolor);
 		} else if(properties.cursor_style==0) {
-			gb.DrawEllipse(1,1,diameter_hover,diameter_hover,volume_vars.ellipse_line_width, volumeOncolor);
-			gb.FillEllipse(1+volume_vars.ellipse_border_size,1+volume_vars.ellipse_border_size,diameter_hover-volume_vars.ellipse_border_size*2,diameter_hover-volume_vars.ellipse_border_size*2,colors.ellipse_inner);
+			gb.DrawEllipse(controlsPx(1),controlsPx(1),diameter_hover,diameter_hover,volume_vars.ellipse_line_width, volumeOncolor);
+			gb.FillEllipse(controlsPx(1)+volume_vars.ellipse_border_size,controlsPx(1)+volume_vars.ellipse_border_size,diameter_hover-volume_vars.ellipse_border_size*2,diameter_hover-volume_vars.ellipse_border_size*2,colors.ellipse_inner);
 		}
 		gb.SetSmoothingMode(0);
 	slider_cursor_hover.ReleaseGraphics(gb);
@@ -377,6 +429,7 @@ function get_colors(){
 	adapt_display_to_layout();
 }
 function adapt_display_to_layout(new_track){
+    if (typeof buttons_right.Volume.baseX === "number") buttons_right.Volume.x = buttons_right.Volume.baseX;
 	if(layout_state.isEqual(1)){
 		hideProgressWhenVolumeChange = true;
 		for (var i in buttons_right) {
@@ -386,37 +439,37 @@ function adapt_display_to_layout(new_track){
 		buttons.Next.changeState(ButtonStates.hide);
 		buttons.Stop.changeState(ButtonStates.hide);
 		if(properties.showTrackInfo) {
-			global_top_m=2;
-			buttons.Pause.y = global_top_m+2;
-			title_margin_top = -20;
+			global_top_m = controlsPx(2);
+			buttons.Pause.y = global_top_m+controlsPx(2);
+			title_margin_top = controlsPx(-20);
 			artist_margin_top = title_margin_top;
 			time_margin_top = title_margin_top;
-			progress_margin_top = global_top_m+32;
-			progress_margin_left = 22;
+			progress_margin_top = global_top_m+controlsPx(32);
+			progress_margin_left = controlsPx(22);
 			progress_margin_right = button_right_m;
-			volume_vars.margin_top = global_top_m+22;
-			volume_vars.margin_right = progress_margin_right+10;
-			volume_vars.margin_left = progress_margin_left+volume3_img.Width;
+			volume_vars.margin_top = global_top_m+controlsPx(22);
+			volume_vars.margin_right = progress_margin_right+controlsPx(10);
+			volume_vars.margin_left = progress_margin_left+volume_popup_img.Width;
 			volume_vars.width = window.Width-volume_vars.margin_right-volume_vars.margin_left;
 			buttons_mini.Prev.y = mini_btns.button_top_m;
 			buttons_mini.Next.y = mini_btns.button_top_m;
 		} else {
-			global_top_m=0;
+			global_top_m = controlsPx(0);
 			buttons.Pause.y = global_top_m;
-			time_margin_top = 2;
-			progress_margin_top = global_top_m+20;
-			progress_margin_left = 60;
-			progress_margin_right = button_right_m + 38;
-			volume_vars.margin_top = global_top_m+20;
-			volume_vars.margin_right = button_right_m + 10;
-			volume_vars.margin_left = 36+volume3_img.Width;
+			time_margin_top = controlsPx(2);
+			progress_margin_top = global_top_m+controlsPx(20);
+			progress_margin_left = controlsPx(60);
+			progress_margin_right = button_right_m + controlsPx(38);
+			volume_vars.margin_top = global_top_m+controlsPx(20);
+			volume_vars.margin_right = button_right_m + controlsPx(10);
+			volume_vars.margin_left = controlsPx(36)+volume_popup_img.Width;
 			volume_vars.width = window.Width-volume_vars.margin_right-volume_vars.margin_left;
-			buttons_mini.Prev.y = global_top_m+11;
-			buttons_mini.Next.y = global_top_m+11;
-			buttons_mini.Prev.x = 27;
-			buttons_mini.Next.x = -77;
+			buttons_mini.Prev.y = global_top_m+controlsPx(11);
+			buttons_mini.Next.y = global_top_m+controlsPx(11);
+			buttons_mini.Prev.x = controlsPx(27);
+			buttons_mini.Next.x = -controlsPx(77);
 		}
-		buttons.Pause.x = -button_right_m+7;
+		buttons.Pause.x = -button_right_m+controlsPx(7);
 		font_adjusted = g_font.normal;
 		font_adjusted_italic = g_font.normal;
 		time_font = g_font.normal;
@@ -446,52 +499,52 @@ function adapt_display_to_layout(new_track){
 
 		if(properties.showTrackInfo) {
 			if(mini_controlbar.isActive()) {
-				title_margin_top = -19;
-				global_top_m=5;
-				progress_margin_top = global_top_m+31;
+				title_margin_top = controlsPx(-19);
+				global_top_m = controlsPx(5);
+				progress_margin_top = global_top_m+controlsPx(31);
 
 			} else {
-				title_margin_top = -24;
-				global_top_m=14;
-				progress_margin_top = global_top_m+32;
+				title_margin_top = controlsPx(-24);
+				global_top_m = controlsPx(14);
+				progress_margin_top = global_top_m+controlsPx(32);
 			}
 			time_margin_top = title_margin_top;
 			artist_margin_top = title_margin_top;
 			button_top_m=global_top_m;
-			buttons_right_top_m=global_top_m+4;
+			buttons_right_top_m=global_top_m+controlsPx(4);
 			for (var i in buttons) {
 				buttons[i].y = button_top_m;
 			}
 			for (var i in buttons_right) {
 				buttons_right[i].y = buttons_right_top_m;
 			}
-			volume_vars.margin_top = global_top_m+20;
+			volume_vars.margin_top = global_top_m+controlsPx(20);
 			if(!properties.volumeA1waysVisible){
-				volume_vars.width = -1*buttons_right.Volume.x-button_width*3+5;
+				volume_vars.width = -1*buttons_right.Volume.x-button_width*3+controlsPx(5);
 				volume_vars.margin_left = window.Width-volume_vars.width-volume_vars.margin_right;
-				volume_vars.margin_right = 40;
+				volume_vars.margin_right = controlsPx(40);
 			} else {
-				volume_vars.width = 80;
-				if(!new_track) buttons_right.Volume.x = buttons_right.Volume.x - volume_vars.width	- button_padding - 5;
-				volume_vars.margin_left = window.Width+buttons_right.Volume.x+button_width+button_padding-5;				
+				volume_vars.width = controlsPx(80);
+				buttons_right.Volume.x = buttons_right.Volume.x - volume_vars.width	- button_padding - controlsPx(5);
+				volume_vars.margin_left = window.Width+buttons_right.Volume.x+button_width+button_padding-controlsPx(5);
 			}
-			progress_margin_left = button_left_m + 180 + ((properties.displayStop && fb.IsPlaying)?buttons.Stop.w+4:0);
-			progress_margin_right = button_right_m + nb_of_buttons_right*(button_width+button_padding)-5+(properties.volumeA1waysVisible?volume_vars.width+button_padding:0);			
+			progress_margin_left = button_left_m + controlsPx(180) + ((properties.displayStop && fb.IsPlaying)?buttons.Stop.w+controlsPx(4):0);
+			progress_margin_right = button_right_m + nb_of_buttons_right*(button_width+button_padding)-controlsPx(5)+(properties.volumeA1waysVisible?volume_vars.width+button_padding:0);
 		} else {
 			if(mini_controlbar.isActive()) {
-				title_margin_top = -19;
-				global_top_m=2;
-				progress_margin_top = global_top_m+20;
-				time_margin_top = 1;
+				title_margin_top = controlsPx(-19);
+				global_top_m = controlsPx(2);
+				progress_margin_top = global_top_m+controlsPx(20);
+				time_margin_top = controlsPx(1);
 			} else {
-				title_margin_top = -24;
-				global_top_m=15;
-				progress_margin_top = global_top_m+20;
-				time_margin_top = 0;
+				title_margin_top = controlsPx(-24);
+				global_top_m = controlsPx(15);
+				progress_margin_top = global_top_m+controlsPx(20);
+				time_margin_top = controlsPx(0);
 			}
 			artist_margin_top = title_margin_top;
 			button_top_m=global_top_m;
-			buttons_right_top_m=global_top_m+4;
+			buttons_right_top_m=global_top_m+controlsPx(4);
 			for (var i in buttons) {
 				buttons[i].y = button_top_m;
 			}
@@ -499,20 +552,20 @@ function adapt_display_to_layout(new_track){
 				buttons_right[i].y = buttons_right_top_m;
 			}
 
-			progress_margin_left = button_left_m + 201 + ((properties.displayStop && fb.IsPlaying)?buttons.Stop.w+4:0)+(!mini_controlbar.isActive()?12:0);
-			progress_margin_right =  button_right_m + nb_of_buttons_right*(button_width+button_padding)+20;
+			progress_margin_left = button_left_m + controlsPx(201) + ((properties.displayStop && fb.IsPlaying)?buttons.Stop.w+controlsPx(4):0)+(!mini_controlbar.isActive()?controlsPx(12):0);
+			progress_margin_right =  button_right_m + nb_of_buttons_right*(button_width+button_padding)+controlsPx(20);
 
-			volume_vars.margin_top = global_top_m+20;
-			volume_vars.margin_right = 40;
+			volume_vars.margin_top = global_top_m+controlsPx(20);
+			volume_vars.margin_right = controlsPx(40);
 			if(!properties.volumeA1waysVisible){
-				volume_vars.width = -1*buttons_right.Volume.x-button_width*3+5;
+				volume_vars.width = -1*buttons_right.Volume.x-button_width*3+controlsPx(5);
 				volume_vars.margin_left = window.Width-volume_vars.width-volume_vars.margin_right;
 			} else {
-				volume_vars.width = 80;
-				if(!new_track) buttons_right.Volume.x = buttons_right.Volume.x - volume_vars.width	- button_padding - 10;
+				volume_vars.width = controlsPx(80);
+				buttons_right.Volume.x = buttons_right.Volume.x - volume_vars.width	- button_padding - controlsPx(10);
 				console.log(buttons_right.Volume.x)				
 				volume_vars.margin_left = window.Width+buttons_right.Volume.x+button_width+button_padding;	
-				progress_margin_right = progress_margin_right + volume_vars.width + button_padding+5;
+				progress_margin_right = progress_margin_right + volume_vars.width + button_padding+controlsPx(5);
 			}			
 
 		}
@@ -523,17 +576,17 @@ function on_font_changed() {
 }
 function build_buttons(){
 	if(mini_controlbar.isActive() && !properties.showTrackInfo) {
-		button_right_m=55;
-		button_left_m=22;
-		button_sep_value=49;
+		button_right_m = controlsPx(55);
+		button_left_m = controlsPx(22);
+		button_sep_value = controlsPx(49);
 	} else if(mini_controlbar.isActive()) {
-		button_right_m=55;
-		button_left_m=28;
-		button_sep_value=53;
+		button_right_m = controlsPx(55);
+		button_left_m = controlsPx(28);
+		button_sep_value = controlsPx(53);
 	} else {
-		button_right_m=60;
-		button_left_m=28;
-		button_sep_value=53;
+		button_right_m = controlsPx(60);
+		button_left_m = controlsPx(28);
+		button_sep_value = controlsPx(53);
 	}
 	nb_of_buttons_right = 1;
 	properties.displayMore = (!properties.displayScheduler || !properties.displayDevice || !properties.displayEqualizer || !properties.displayRating || !properties.displayPlayRandom || !properties.displayShuffle || !properties.displayRepeat || !properties.displayOpen);
@@ -549,20 +602,20 @@ function build_buttons(){
 	nb_of_buttons_right+= (properties.displayOpen)?1:0;
 
 	buttons = {
-		Prev: new SimpleButton(button_left_m, button_top_m, 41, 41, "Prev", "Previous track" ,false, function () {
+		Prev: new SimpleButton(button_left_m, button_top_m, controlsPx(41), controlsPx(41), "Prev", "Previous track" ,false, function () {
 			fb_play_from_playing(-1) //fb.Prev();
 			g_tooltip.Deactivate();
 		},false,prev_img,prev_img_hover),
-		Pause: new SimpleButton(button_sep_value+button_left_m, button_top_m, 41, 41, "Play", "Play / pause",false, function () {
+		Pause: new SimpleButton(button_sep_value+button_left_m, button_top_m, controlsPx(41), controlsPx(41), "Play", "Play / pause",false, function () {
 			if(!fb.IsPlaying) fb.Play();
 			else fb.Pause();
 			g_tooltip.Deactivate();
 		},false,play_img,play_img_hover),
-		Next: new SimpleButton(button_sep_value*2+button_left_m, button_top_m, 41, 41, "Next", "Next track",false, function () {
+		Next: new SimpleButton(button_sep_value*2+button_left_m, button_top_m, controlsPx(41), controlsPx(41), "Next", "Next track",false, function () {
 			fb_play_from_playing(1) //fb.Next();
 			g_tooltip.Deactivate();
 		},false,next_img,next_img_hover),
-		Stop: new SimpleButton(button_sep_value*3+button_left_m, button_top_m, 41, 41, "Stop", "Stop playback",false, function () {
+		Stop: new SimpleButton(button_sep_value*3+button_left_m, button_top_m, controlsPx(41), controlsPx(41), "Stop", "Stop playback",false, function () {
 			fb.Stop();
 			g_tooltip.Deactivate();
 		},false,stop_img,stop_img_hover)
@@ -571,7 +624,7 @@ function build_buttons(){
 		/*Volume: new SimpleButton(mini_btns.button_left_m, mini_btns.button_top_m, 15, 15, "Next", "",false, function () {
 			showVolumeSlider();
 		},false,mini_volume_img,mini_volume_img_hover),	*/
-		Prev: new SimpleButton(-75-mini_btns.button_width-2, mini_btns.button_top_m, 21, 21, "Prev", "Previous track",false, function () {
+		Prev: new SimpleButton(-controlsPx(75)-mini_btns.button_width-controlsPx(2), mini_btns.button_top_m, controlsPx(21), controlsPx(21), "Prev", "Previous track",false, function () {
 			fb_play_from_playing(-1) //fb.Prev();
 			g_tooltip.Deactivate();
 		},false,mini_prev_img,mini_prev_img_hover),
@@ -579,7 +632,7 @@ function build_buttons(){
 			if(!fb.IsPlaying) fb.Play();
 			else fb.Pause();
 		},false,mini_play_img,mini_play_img_hover),*/
-		Next: new SimpleButton(-75, mini_btns.button_top_m, 21, 21, "Next", "Next track",false, function () {
+		Next: new SimpleButton(-controlsPx(75), mini_btns.button_top_m, controlsPx(21), controlsPx(21), "Next", "Next track",false, function () {
 			fb_play_from_playing(1) //fb.Next();
 			g_tooltip.Deactivate();
 		},false,mini_next_img,mini_next_img_hover)
@@ -589,15 +642,15 @@ function build_buttons(){
 	else schedulerPosition = 2;
 	displayed_button = 0;
 	buttons_right = {
-		More: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "More", "Additional controls...", function () {
-				moreMenu(window.Width, 15);
+		More: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "More", "Additional controls...", function () {
+				moreMenu(window.Width, controlsPx(15));
 				g_tooltip.Deactivate();
 		},false,false,more_img,more_img_hover),
-		Scheduler: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Scheduler", "Stop / shutdown scheduler...", function () {
-				schedulerMenu(window.Width-button_right_m-(button_width+button_padding)*(nb_of_buttons_right-schedulerPosition)-152, 15);
+		Scheduler: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Scheduler", "Stop / shutdown scheduler...", function () {
+				schedulerMenu(window.Width-button_right_m-(button_width+button_padding)*(nb_of_buttons_right-schedulerPosition)-controlsPx(152), controlsPx(15));
 				g_tooltip.Deactivate();
 		},false,false,shutdown_img,shutdown_img_hover),
-		Rating: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Rating", "Rate current song", false, function () {
+		Rating: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Rating", "Rate current song", false, function () {
 			g_tooltip.Deactivate();
 			if(fb.IsPlaying) {
 				//draw_rating_menu(window.Width-button_right_m-(button_width+button_padding)*2+9, 15);
@@ -634,23 +687,23 @@ function build_buttons(){
 				}, 300);
 			}
 		},rating0_img,rating0_img_hover),
-		Equalizer: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Equalizer", "Show equalizer",false, function () {
+		Equalizer: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Equalizer", "Show equalizer",false, function () {
 			g_tooltip.Deactivate();
 			fb.RunMainMenuCommand("View/DSP/Equalizer");
 		},false,equalizer_img,equalizer_img_hover),
-		Device: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Device", "Output device && DSP presets", function () {
+		Device: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Device", "Output device && DSP presets", function () {
 			g_tooltip.Deactivate();
-			menuOutputAndDSP(window.Width-button_right_m-(button_width+button_padding)*1-130, 15);
+			menuOutputAndDSP(window.Width-button_right_m-(button_width+button_padding)*1-controlsPx(130), controlsPx(15));
 		},false,false,device_img,device_img_hover),		
-		Open: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Open", "Open files...",false, function () {
+		Open: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Open", "Open files...",false, function () {
 			g_tooltip.Deactivate();
 			fb.AddFiles()
 		},false,open_img,open_img_hover),
-		playRandom: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "playRandom", "Play a random selection of tracks...", function () {
+		playRandom: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "playRandom", "Play a random selection of tracks...", function () {
 			g_tooltip.Deactivate();
-			randomPlayMenu(window.Width-button_right_m-(button_width+button_padding)*1-130, 15);
+			randomPlayMenu(window.Width-button_right_m-(button_width+button_padding)*1-controlsPx(130), controlsPx(15));
 		},false,false,random_img,random_img_hover),
-		Shuffle: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Shuffle", "Shuffle on/off"+"\n"+"(double click to randomize playing playlist)",false, function () {
+		Shuffle: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Shuffle", "Shuffle on/off"+"\n"+"(double click to randomize playing playlist)",false, function () {
 			g_tooltip.Deactivate();
 			old_playback_order = plman.PlaybackOrder;
 			if(plman.PlaybackOrder!=4 && plman.PlaybackOrder!=3 && plman.PlaybackOrder!=5 && plman.PlaybackOrder!=6) plman.PlaybackOrder=4;
@@ -669,7 +722,7 @@ function build_buttons(){
 			else plman.SortByFormat(plman.PlayingPlaylist,sort_by_album_artist);
 			Randomize=!Randomize
 		},shuffle_img_active,shuffle_img_hover),
-		Repeat: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Repeat", "Repeat mode",false, function () {
+		Repeat: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Repeat", "Repeat mode",false, function () {
 			g_tooltip.Deactivate();
 			if(plman.PlaybackOrder==0 && !properties.playandrandom && properties.repeatRandom) {
 				properties.playandrandom = true;
@@ -687,7 +740,7 @@ function build_buttons(){
 			}
 			g_tooltip.ActivateDelay(get_repeat_tooltip(), g_cursor.x+10, g_cursor.y+20, globalProperties.tooltip_button_delay, 1200, false, 'Repeat');
 		},false,repeat_img,repeat_img_hover),
-		Volume: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, 32, "Volume", "",false, function () {
+		Volume: new SimpleButton(-button_right_m-(button_width+button_padding)*(displayed_button++), buttons_right_top_m, button_width, controlsPx(32), "Volume", "",false, function () {
 			g_tooltip.Deactivate();
 			fb.VolumeMute();
 		},false,volume1_img,volume1_img_hover),
@@ -723,6 +776,7 @@ function build_buttons(){
 	for (var i in buttons_right) {
 		if(buttons_right[i].state != ButtonStates.hide) buttons_right[i].x = -button_right_m-(button_width+button_padding)*(displayed_button++);
 	}
+	buttons_right.Volume.baseX = buttons_right.Volume.x;
 	setSchedulerText();
 	if(typeof g_rating !== 'undefined') setRatingBtn();
 }
@@ -825,10 +879,11 @@ function showVolumeSliderTemp(){
 }
 
 function on_size(w, h) {
-    ww = Math.max(w,globalProperties.miniMode_minwidth-50);
-    wh = h;
+    if (ww !== window.Width || wh !== window.Height) cancelControlsDrag();
+    ww = typeof w === "number" ? w : window.Width;
+    wh = typeof h === "number" ? h : window.Height;
 
-	calculate_onsize_vars(w, h);
+	calculate_onsize_vars(ww, wh);
 
 	if (fb.IsPlaying) {on_playback_time(fb.PlaybackTime);}
 
@@ -838,14 +893,28 @@ function calculate_onsize_vars(w, h){
 		if(layout_state.isEqual(0)) volume_vars.margin_left = w-volume_vars.width-volume_vars.margin_right;
 		else volume_vars.width = w-volume_vars.margin_right-volume_vars.margin_left;
 	} else {
-		volume_vars.margin_left = window.Width+buttons_right.Volume.x+button_width+button_padding-5;		
+		volume_vars.margin_left = window.Width+buttons_right.Volume.x+button_width+button_padding-controlsPx(5);
 	}
-	calculateVolumeSize();
-
 	//Progress
-    ww_progress = w-progress_margin_left-progress_margin_right;
+    ww_progress = Math.max(0, w-progress_margin_left-progress_margin_right);
+    volume_vars.width = Math.max(0, volume_vars.width);
+    calculateVolumeSize();
 }
 
+// Text metrics are physical; enlarge the rectangle upward without scaling the font.
+function drawControlsText(gr, text, font, color, x, y, width, height, flags) {
+    var textHeight = gr.CalcTextHeight(text || "Mg", font);
+    var bottom = Math.min(wh, Math.max(y + height, textHeight));
+    height = Math.max(height, textHeight);
+    if (flags & DT_BOTTOM) {
+        y = Math.max(0, bottom - height);
+        height = bottom - y;
+    } else {
+        y = Math.max(0, Math.min(y, wh - textHeight));
+        height = Math.min(height, wh - y);
+    }
+    gr.GdiDrawText(text, font, color, x, y, Math.max(0, width), Math.max(0, height), flags || 0);
+}
 function on_paint(gr) {
 	gr.SetTextRenderingHint(globalProperties.TextRendering);
 
@@ -886,9 +955,9 @@ function on_paint(gr) {
 	//Progress
     //Dynamic place the progress bar
     var offset_progress_top = 0;
-    if (!mini_controlbar.isActive() && g_panel.get_title_secondary_length(gr) > 0 && properties.showTrackInfo){
-        offset_progress_top = 10;
-		var margin_top_adapted = progress_margin_top-4;
+    if (controlsHasSecondLine()){
+        offset_progress_top = controlsPx(10);
+		var margin_top_adapted = progress_margin_top-controlsPx(4);
 	} else {
 		var margin_top_adapted = progress_margin_top;
 	}
@@ -898,20 +967,20 @@ function on_paint(gr) {
 		else ellipse_radius = Math.ceil(progress_vars.ellipse_diameter/2);
 
 		if(properties.cursor_style==2) {
-			gr.FillSolidRect(progress_margin_left, offset_progress_top+margin_top_adapted-Math.round(progress_vars.height/2)+1, ww_progress, progress_vars.height,progressOffcolor);
+			gr.FillSolidRect(progress_margin_left, offset_progress_top+margin_top_adapted-Math.round(progress_vars.height/2)+controlsPx(1), ww_progress, progress_vars.height,progressOffcolor);
 		} else {
 			var dot_x = progress_margin_left + ww_progress;
 			while (dot_x >= progress_margin_left + g_pos_progress + (fb.IsPlaying && g_length_progress > 0?ellipse_radius:0)) {
-				gr.FillSolidRect(dot_x, offset_progress_top+margin_top_adapted+1, 1, 1, colors.dotted_progress);
-				dot_x = dot_x-3;
+				gr.FillSolidRect(dot_x, offset_progress_top+margin_top_adapted+controlsPx(1), controlsPx(1), controlsPx(1), colors.dotted_progress);
+				dot_x = dot_x-controlsPx(3);
 			}
 		}
 
 		if (fb.IsPlaying && g_length_progress > 0) {
-			gr.FillSolidRect(progress_margin_left, offset_progress_top+margin_top_adapted-Math.round(progress_vars.height/2)+1, g_pos_progress-ellipse_radius, progress_vars.height,progressOncolor);
+			gr.FillSolidRect(progress_margin_left, offset_progress_top+margin_top_adapted-Math.round(progress_vars.height/2)+controlsPx(1), Math.max(0, g_pos_progress-ellipse_radius), progress_vars.height,progressOncolor);
 			if(!(properties.cursor_style==2 && !(progress_vars.hover_slider || progress_vars.drag))){
 				var slider2draw = (progress_vars.hover_slider || progress_vars.drag)?slider_cursor_hover:slider_cursor;
-				gr.DrawImage(slider2draw,progress_margin_left+g_pos_progress-Math.round(slider2draw.Width/2)-1,offset_progress_top+margin_top_adapted-Math.round(slider2draw.Height/2)+1,slider2draw.Width,slider2draw.Height,0,0,slider2draw.Width,slider2draw.Height,0,255);
+				gr.DrawImage(slider2draw,progress_margin_left+g_pos_progress-Math.round(slider2draw.Width/2)-controlsPx(1),offset_progress_top+margin_top_adapted-Math.round(slider2draw.Height/2)+controlsPx(1),slider2draw.Width,slider2draw.Height,0,0,slider2draw.Width,slider2draw.Height,0,255);
 			}
 		}
     }
@@ -925,75 +994,80 @@ function on_paint(gr) {
                 title_prefix_length = g_panel.get_title_prefix_length(gr);
             //prefix text (discnum.tracknum)
             if (properties.showTrackPrefix)
-                gr.GdiDrawText(g_text_title_prefix, font_adjusted , colors.normal_txt, progress_margin_left, margin_top_adapted + title_margin_top, ww_progress - timeInfo_length, 10,  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
-			gr.GdiDrawText(scheduler_string+g_text_title, font_adjusted , colors.normal_txt, progress_margin_left+title_prefix_length, margin_top_adapted + title_margin_top, ww_progress - timeInfo_length, 10,  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+                drawControlsText(gr, g_text_title_prefix, font_adjusted , colors.normal_txt, progress_margin_left, margin_top_adapted + title_margin_top, ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+			drawControlsText(gr, scheduler_string+g_text_title, font_adjusted , colors.normal_txt, progress_margin_left+title_prefix_length, margin_top_adapted + title_margin_top, ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
             if (!mini_controlbar.isActive() && properties.twoLinesDetails)
-                gr.GdiDrawText(g_text_second_line, g_font.italic, colors.normal_txt_secondary, progress_margin_left, margin_top_adapted + title_margin_top + (mini_controlbar.isActive()||layout_state.isEqual(1)?14:16), ww_progress - timeInfo_length, 10,  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+                drawControlsText(gr, g_text_second_line, g_font.italic, colors.normal_txt_secondary, progress_margin_left, margin_top_adapted + title_margin_top + (mini_controlbar.isActive()||layout_state.isEqual(1)?controlsPx(14):controlsPx(16)), ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 
             var title_length = g_panel.get_title_length(gr)+title_prefix_length;
-			gr.GdiDrawText(g_text_artist, font_adjusted_italic , colors.normal_txt, progress_margin_left+title_length +((layout_state.isEqual(0))?4:2), margin_top_adapted + artist_margin_top, ww_progress - title_length - timeInfo_length, 10, DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+			drawControlsText(gr, g_text_artist, font_adjusted_italic , colors.normal_txt, progress_margin_left+title_length +((layout_state.isEqual(0))?controlsPx(4):controlsPx(2)), margin_top_adapted + artist_margin_top, ww_progress - title_length - timeInfo_length, controlsPx(10), DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 			var artist_length = g_panel.get_artist_length(gr);
 			showTitleTooltip = (title_length+artist_length > ww_progress - timeInfo_length);
 
 			g_panel.set_fullTitle_length(gr);
 
-			if(!is_over_panel || layout_state.isEqual(0)) gr.GdiDrawText(text_length+" ", font_adjusted_italic , colors.normal_txt, progress_margin_left, margin_top_adapted + time_margin_top, ww_progress+3, 10, DT_RIGHT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+			if(!is_over_panel || layout_state.isEqual(0)) drawControlsText(gr, text_length+" ", font_adjusted_italic , colors.normal_txt, progress_margin_left, margin_top_adapted + time_margin_top, ww_progress+controlsPx(3), controlsPx(10), DT_RIGHT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 
 		} else if(!is_over_panel || layout_state.isEqual(0)) {
 			if(properties.remaining_time)  {
-				gr.GdiDrawText(TimeElapsed, time_font, colors.normal_txt, progress_margin_left-55, margin_top_adapted-8+time_margin_top, 40, 40,DT_RIGHT);
+				drawControlsText(gr, TimeElapsed, time_font, colors.normal_txt, progress_margin_left-controlsPx(55), margin_top_adapted-controlsPx(8)+time_margin_top, controlsPx(40), controlsPx(40),DT_RIGHT);
 			} else {
-				gr.GdiDrawText(TimeRemaining, time_font, colors.normal_txt, progress_margin_left-55, margin_top_adapted-8+time_margin_top, 40, 40,DT_RIGHT);
+				drawControlsText(gr, TimeRemaining, time_font, colors.normal_txt, progress_margin_left-controlsPx(55), margin_top_adapted-controlsPx(8)+time_margin_top, controlsPx(40), controlsPx(40),DT_RIGHT);
 			}
-			gr.GdiDrawText(TimeTotal, time_font, colors.normal_txt, progress_margin_left+ww_progress+15, margin_top_adapted-8+time_margin_top, 40, 40);
+			drawControlsText(gr, TimeTotal, time_font, colors.normal_txt, progress_margin_left+ww_progress+controlsPx(15), margin_top_adapted-controlsPx(8)+time_margin_top, controlsPx(40), controlsPx(40));
 		}
 	}
 	//Volume
 	if(VolumeSliderActive) {
-		if(layout_state.isEqual(1)) gr.DrawImage(volume3_img, volume_vars.margin_left-volume3_img.Width-10, volume_vars.margin_top-Math.round(volume3_img.Height/2), volume3_img.Width, volume3_img.Height, 0, 0, volume3_img.Width, volume3_img.Height,0,255);
+		if(layout_state.isEqual(1)) gr.DrawImage(volume_popup_img, volume_vars.margin_left-volume_popup_img.Width-controlsPx(10), volume_vars.margin_top-Math.round(volume_popup_img.Height/2), volume_popup_img.Width, volume_popup_img.Height, 0, 0, volume_popup_img.Width, volume_popup_img.Height,0,255);
 		if(properties.cursor_style==2 && !(volume_vars.hover_slider || volume_vars.drag)) var ellipse_radius = 0;
 		else var ellipse_radius = Math.ceil(volume_vars.ellipse_diameter/2);
 
 		if(properties.cursor_style==2) {
-			gr.FillSolidRect(volume_vars.margin_left,volume_vars.margin_top-Math.round(volume_vars.height/2)+1, volume_vars.width, volume_vars.height,volumeOffcolor);
+			gr.FillSolidRect(volume_vars.margin_left,volume_vars.margin_top-Math.round(volume_vars.height/2)+controlsPx(1), volume_vars.width, volume_vars.height,volumeOffcolor);
 		} else {
 			var dot_x = volume_vars.margin_left + volume_vars.width;
 			while (dot_x > volume_vars.margin_left + volume_vars.volumesize + ellipse_radius) {
-				gr.FillSolidRect(dot_x, volume_vars.margin_top+1, 1, 1, colors.dotted_progress);
-				dot_x = dot_x-3;
+				gr.FillSolidRect(dot_x, volume_vars.margin_top+controlsPx(1), controlsPx(1), controlsPx(1), colors.dotted_progress);
+				dot_x = dot_x-controlsPx(3);
 			}
 		}
-		gr.FillSolidRect(volume_vars.margin_left,volume_vars.margin_top-Math.round(volume_vars.height/2)+1, volume_vars.volumesize-ellipse_radius, volume_vars.height,volumeOncolor);
+		gr.FillSolidRect(volume_vars.margin_left,volume_vars.margin_top-Math.round(volume_vars.height/2)+controlsPx(1), Math.max(0, volume_vars.volumesize-ellipse_radius), volume_vars.height,volumeOncolor);
 		if(!(properties.cursor_style==2 && !(volume_vars.hover_slider || volume_vars.drag))){
 			var slider2draw = (volume_vars.hover_slider || volume_vars.drag)?slider_cursor_hover:slider_cursor;
-			gr.DrawImage(slider2draw,volume_vars.margin_left+volume_vars.volumesize-Math.round(slider2draw.Width/2)-1,volume_vars.margin_top-Math.round(slider2draw.Height/2)+1,slider2draw.Width,slider2draw.Height,0,0,slider2draw.Width,slider2draw.Height,0,255);
+			gr.DrawImage(slider2draw,volume_vars.margin_left+volume_vars.volumesize-Math.round(slider2draw.Width/2)-controlsPx(1),volume_vars.margin_top-Math.round(slider2draw.Height/2)+controlsPx(1),slider2draw.Width,slider2draw.Height,0,0,slider2draw.Width,slider2draw.Height,0,255);
 		}
 	}
     drawAllButtons(gr);
 }
 
 function is_hover_volume(x,y){
-    if(x>volume_vars.margin_left-volume3_img.Width-10 && x<=volume_vars.margin_left+volume_vars.width+30 && y>0 && y<=wh && VolumeSliderActive) return true;
+    if(x>volume_vars.margin_left-volume_popup_img.Width-controlsPx(10) && x<=volume_vars.margin_left+volume_vars.width+controlsPx(30) && y>0 && y<=wh && VolumeSliderActive) return true;
     return false;
 }
 function is_hover_volume_btn(x,y){
-    if(x>window.Width+buttons_right.Volume.x && x<=window.Width+buttons_right.Volume.x+button_width && y>buttons_right_top_m-4 && y<=buttons_right_top_m+button_width && layout_state.isEqual(0)) {
+    if(x>window.Width+buttons_right.Volume.x && x<=window.Width+buttons_right.Volume.x+button_width && y>buttons_right_top_m-controlsPx(4) && y<=buttons_right_top_m+button_width && layout_state.isEqual(0)) {
 		return true;
 	}
     return false;
 }
 function is_hover_volume_slider(x,y){
-    volume_vars.hover_slider = (x>volume_vars.margin_left && x<=volume_vars.margin_left+volume_vars.width && y>volume_vars.margin_top-20 && y<=volume_vars.height+volume_vars.margin_top+20 && VolumeSliderActive);
+    volume_vars.hover_slider = (volume_vars.width > 0 && x>volume_vars.margin_left && x<=volume_vars.margin_left+volume_vars.width && y>volume_vars.margin_top-controlsPx(20) && y<=volume_vars.height+volume_vars.margin_top+controlsPx(20) && VolumeSliderActive);
     return  volume_vars.hover_slider;
 }
 function is_hover_progress(x,y){
-	if(!fb.IsPlaying) return false;
-    progress_vars.hover_slider = (y>=progress_margin_top-10 && y<=progress_margin_top+progress_vars.height+10 && x>progress_margin_left && x<window.Width-progress_margin_right && !hoovervolume && !(layout_state.isEqual(1) && VolumeSliderActive));
+	if(!fb.IsPlaying || ww_progress <= 0) return false;
+    progress_vars.hover_slider = (y>=controlsProgressTop()-controlsPx(10) && y<=controlsProgressTop()+progress_vars.height+controlsPx(10) && x>progress_margin_left && x<window.Width-progress_margin_right && !hoovervolume && !(layout_state.isEqual(1) && VolumeSliderActive));
     return progress_vars.hover_slider;
+}
+function controlsInfoHit(y) {
+    if (!properties.showTrackInfo) return false;
+    var top = progress_margin_top - (controlsHasSecondLine() ? controlsPx(4) : 0) + title_margin_top;
+    return y >= Math.max(0, top) && y <= Math.min(wh, top + controlsPx(17));
 }
 function is_hover_title(x,y){
 	if(!fb.IsPlaying) return false;
-    if(properties.showTrackInfo && y>=progress_margin_top - 30 && y<=progress_margin_top-30+17 && x>progress_margin_left && x<progress_margin_left+Math.min(ww_progress-timeInfo_length,g_panel.get_fullTitle_length()) && !hoovervolume && !(layout_state.isEqual(1) && VolumeSliderActive)) 	return true;
+    if(controlsInfoHit(y) && x>progress_margin_left && x<progress_margin_left+Math.min(ww_progress-timeInfo_length,g_panel.get_fullTitle_length()) && !hoovervolume && !(layout_state.isEqual(1) && VolumeSliderActive)) 	return true;
     else {
 		if(g_tooltip.getActiveZone()=='track_title') g_tooltip.Deactivate();
 		return false;
@@ -1001,33 +1075,24 @@ function is_hover_title(x,y){
 }
 function is_hover_time_elapsed(x,y){
 	if(properties.showTrackInfo){
-		if(y>=progress_margin_top - 30 && y<=progress_margin_top-30+17 && x>progress_margin_left+ww_progress-timeInfo_length && x<progress_margin_left+ww_progress) return true;
+		if(controlsInfoHit(y) && x>progress_margin_left+ww_progress-timeInfo_length && x<progress_margin_left+ww_progress) return true;
 	} else {
-		if(y>=progress_margin_top - 15 && y<=progress_margin_top+15 && x>progress_margin_left-60 && x<progress_margin_left) return true;
+		if(y>=progress_margin_top - controlsPx(15) && y<=progress_margin_top+controlsPx(15) && x>progress_margin_left-controlsPx(60) && x<progress_margin_left) return true;
 	}
     return false;
 }
 function is_hover_track_info(x,y){
-    if(y>=progress_margin_top - 30 && y<=progress_margin_top-30+17 && x>progress_margin_left && x<progress_margin_left+ww_progress-timeInfo_length) return true;
+    if(controlsInfoHit(y) && x>progress_margin_left && x<progress_margin_left+ww_progress-timeInfo_length) return true;
     return false;
 }
 function setVolume(val){
-	// fb.volume goes from -100 to 0
-	var volume = (val-volume_vars.margin_left) / volume_vars.width;
-	volume = (volume<0) ? 0 : (volume<1) ? volume : 1;
-	
-	volume_log = (volume==0)?0:1/2*Math.log10(volume)+1;
-	
-	fb.Volume = 100 * (Math.pow(volume_log,1/2) - 1);
+    if (volume_vars.width > 0) fb.Volume = fbVolumeFromX(val);
 }
 function fbVolumeFromX(x){
-	var volume = (x-volume_vars.margin_left) / volume_vars.width;
-	volume = (volume<0) ? 0 : (volume<1) ? volume : 1;
-	
-	volume_log = (volume==0)?0:1/2*Math.log10(volume)+1;
-	volum_return = 100 * (Math.pow(volume_log,1/2) - 1)
-	if(isNaN(volum_return)) volum_return = -100;	
-	return volum_return;	
+    if (volume_vars.width <= 0) return fb.Volume;
+    var volume = clamp((x-volume_vars.margin_left) / volume_vars.width, 0, 1);
+    var volume_log = volume === 0 ? 0 : Math.max(0, 1/2*Math.log10(volume)+1);
+    return 100 * (Math.sqrt(volume_log) - 1);
 }
 function getVolume(){
 	volume_log = Math.pow(fb.Volume/100 + 1,2);
@@ -1044,8 +1109,9 @@ function on_mouse_lbtn_down(x,y,m){
 
 	g_resizing.on_mouse("lbtn_down", x, y, m);
 
+	var seekClick = is_hover_progress(x,y) && g_length_progress > 0;
 	//Time Display
-    if (is_hover_time_elapsed(x,y) && TimeTotalSeconds!="ON AIR") {
+    if (!seekClick && is_hover_time_elapsed(x,y) && TimeTotalSeconds!="ON AIR") {
         window.SetProperty("Show remaining time",!properties.remaining_time);
         window.NotifyOthers("remaingingToggle",properties.remaining_time);
 		properties.remaining_time=!properties.remaining_time;
@@ -1053,7 +1119,7 @@ function on_mouse_lbtn_down(x,y,m){
         window.Repaint();
     }
 
-	if(is_hover_track_info(x,y)) {
+	if(!seekClick && is_hover_track_info(x,y)) {
 		showNowPlaying();
 	}
 
@@ -1073,6 +1139,7 @@ function on_mouse_lbtn_down(x,y,m){
 }
 
 function on_mouse_lbtn_up(x,y,m){
+    if (drag_timer) { clearTimeout(drag_timer); drag_timer = false; }
 	//Volume
 	g_cursor.x=-1;
 
@@ -1081,7 +1148,7 @@ function on_mouse_lbtn_up(x,y,m){
 	g_resizing.on_mouse("lbtn_up", x, y, m);
 
 	//Progress
-    if (g_length_progress > 0 && progress_vars.drag) {
+    if (g_length_progress > 0 && ww_progress > 0 && progress_vars.drag) {
         fb.PlaybackTime = g_length_progress * g_pos_progress / ww_progress;
 		if(!is_hover_progress(x,y)) g_tooltip.Deactivate();
         //on_mouse_move(x, y);
@@ -1111,6 +1178,23 @@ function on_mouse_rbtn_up(x, y){
 	return true;
 }
 
+// Keep the native tracking tooltip wholly above both the pointer and seek hit area.
+var seekTooltipMetrics = null;
+function showSeekTooltip(text, x, y) {
+    if (!is_over_panel) return; // a pending drag tick must not resurrect a tooltip after leave
+    var size = controlsPx(12);
+    if (!seekTooltipMetrics || seekTooltipMetrics.size !== size) {
+        var image = gdi.CreateImage(1, 1);
+        var gr = image.GetGraphics();
+        var height;
+        try { height = gr.CalcTextHeight("00:00:00", gdi.Font("Segoe UI", size, 0)); }
+        finally { image.ReleaseGraphics(gr); }
+        seekTooltipMetrics = { size: size, height: Math.ceil(height) + controlsPx(12) };
+    }
+    var top = Math.min(y, controlsProgressTop() - controlsPx(10)) - seekTooltipMetrics.height - controlsPx(6);
+    var left = Math.min(Math.max(x-controlsPx(17), progress_margin_left), progress_margin_left+ww_progress);
+    g_tooltip.Activate(text, left, top, 0, false, 'progress');
+}
 function on_mouse_move(x,y,m){
 	if(g_cursor.x==x && g_cursor.y==y) return;
 	g_cursor.onMouse("move", x, y, m);
@@ -1157,29 +1241,35 @@ function on_mouse_move(x,y,m){
 			setVolume(x);	
 		}
 	}
-	if(is_hover_time_elapsed(x,y) && TimeTotalSeconds!="ON AIR"){
-		if(g_cursor.getCursor!=IDC_HAND){
+    var seekHover = is_hover_progress(x,y) && TimeTotalSeconds!="ON AIR";
+	if(!seekHover && !progress_vars.drag && is_hover_time_elapsed(x,y) && TimeTotalSeconds!="ON AIR"){
+		if(g_cursor.getCursor()!=IDC_HAND){
 			g_cursor.setCursor(IDC_HAND,"time");
 		}
-	} else if(g_cursor.getActiveZone()=='time'){
+	} else if(!seekHover && !progress_vars.drag && g_cursor.getActiveZone()=='time'){
 		g_cursor.setCursor(IDC_ARROW,13);
 	}
 
-	if(is_hover_title(x,y)){
-		if(g_cursor.getCursor!=IDC_HAND){
+	if(!seekHover && !progress_vars.drag && is_hover_title(x,y)){
+		if(g_cursor.getCursor()!=IDC_HAND){
 			g_cursor.setCursor(IDC_HAND,"title");
 		}
 		if(showTitleTooltip && g_tooltip.activeZone != 'track_title' && !progress_vars.drag){
 			new_tooltip_text=scheduler_string+g_text_title+g_text_artist;
 			g_tooltip.ActivateDelay(new_tooltip_text, x+10, y+20, globalProperties.tooltip_delay, 0, false, 'track_title');
 		}
-	} else if(g_cursor.getActiveZone()=='title'){
+	} else if(!seekHover && !progress_vars.drag && g_cursor.getActiveZone()=='title'){
 		g_cursor.setCursor(IDC_ARROW,14);
 	}
 	//Progress
 	m_pos_progress = clamp(x-progress_margin_left, 0, ww_progress);
-	if(is_hover_progress(x,y) && TimeTotalSeconds!="ON AIR"){
-		g_cursor.setCursor(IDC_HAND,"progress");
+    if (seekHover && cur_btn) {
+        cur_btn.changeState(ButtonStates.normal);
+        cur_btn.onMouse('leave', x, y);
+        cur_btn = null;
+    }
+	if(seekHover){
+		if (g_cursor.getCursor() !== IDC_HAND || g_cursor.getActiveZone() !== "progress") g_cursor.setCursor(IDC_HAND,"progress");
 		hooverprogress=true;
 		if(!repaint_progress) {
 			repaint_progress = true;
@@ -1192,15 +1282,15 @@ function on_mouse_move(x,y,m){
 			m = Math.floor((t -= h * 3600) / 60);
 			s = Math.floor(t -= m * 60);
 			new_text = (h > 0 ? h + ":" + (m < 10 ? "0" + m : m) : m) + ":" + (s < 10 ? "0" + s : s);
-			g_tooltip.Activate(new_text, Math.min(Math.max(x-17,progress_margin_left),progress_margin_left+ww_progress), progress_margin_top-35, 0, false, 'progress');
+			showSeekTooltip(new_text, g_cursor.x, g_cursor.y);
 		}
 	} else if(hooverprogress && !progress_vars.drag){
 		if(g_tooltip.getActiveZone()=="progress") g_tooltip.Deactivate();
-		g_cursor.setCursor(IDC_ARROW,15);
+		if (g_cursor.getActiveZone() === "progress") g_cursor.setCursor(IDC_ARROW,15);
 		ResetProgress();
 	}
 
-	if (progress_vars.drag) {
+	if (progress_vars.drag && ww_progress > 0) {
 		g_pos_progress = m_pos_progress;
 		repaint = true;
 		if(!drag_timer){
@@ -1215,7 +1305,7 @@ function on_mouse_move(x,y,m){
 					m = Math.floor((t -= h * 3600) / 60);
 					s = Math.floor(t -= m * 60);
 					new_text = (h > 0 ? h + ":" + (m < 10 ? "0" + m : m) : m) + ":" + (s < 10 ? "0" + s : s);
-					g_tooltip.Activate(new_text, Math.min(Math.max(x-17,progress_margin_left),progress_margin_left+ww_progress), progress_margin_top-35, 0, false, 'progress');
+					showSeekTooltip(new_text, g_cursor.x, g_cursor.y);
 				}
 
 				repaint = true;
@@ -1228,7 +1318,7 @@ function on_mouse_move(x,y,m){
 	g_tooltip.onMouse("move", x, y, m);
 
 	//Buttons
-	if(!progress_vars.drag && !volume_vars.drag){
+	if(!seekHover && !progress_vars.drag && !volume_vars.drag){
 		var old = cur_btn;
 		cur_btn = chooseButton(x, y);
 
@@ -1564,7 +1654,7 @@ function oPanel(){
 	}
 	this.get_time_length = function(gr){
 		if (this.time_length < 0) {
-			this.time_length = gr.CalcTextWidth(this.time_txt, g_font.plus1) + 10;
+			this.time_length = gr.CalcTextWidth(this.time_txt, g_font.plus1) + controlsPx(10);
 		}
 		return this.time_length;
 	}
@@ -1684,7 +1774,7 @@ function on_key_down(vkey) {
 	};
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { refreshControlsScale(); return; }
     switch(name) {
 		case "use_ratings_file_tags":
 			globalProperties.use_ratings_file_tags = info;
@@ -3866,6 +3956,7 @@ oSlider = function(parentObjectName, min, max) {
 
 
 function on_init(){
+    resetControlsMetrics();
 	g_cursor = new oCursor();
 	g_panel = new oPanel();
 	get_font();

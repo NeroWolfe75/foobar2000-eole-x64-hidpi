@@ -1,6 +1,9 @@
 /* Geometry from Eole's Panel Stack Splitter scripts. Coordinates are panel-local. */
 var EoleLayout = {
-    calculate: function (kind, w, h, s, playlistHeaderHeight, titleBarHeight) {
+    controlsHeight: function (s) {
+        return s.layout_state === 0 ? !s.mini_controlbar ? 72 : s.showtrackinfo_big ? 54 : 47 : s.showtrackinfo_small ? 51 : 43;
+    },
+    calculate: function (kind, w, h, s, playlistHeaderHeight, titleBarHeight, controlsHeight) {
         var panels = {};
         function place(name, visible, x, y, width, height) {
             panels[name] = { visible: !!visible, rect: [x, y, Math.max(0, width), Math.max(0, height)] };
@@ -12,7 +15,7 @@ var EoleLayout = {
         if (kind === 'root') {
             var top = !s.compacttitlebar || !full ? 64 : s.compacttitlebar === 1 ? 36 : 50;
             if (typeof titleBarHeight === 'number') top = titleBarHeight;
-            var controls = full ? !s.mini_controlbar ? 72 : s.showtrackinfo_big ? 54 : 47 : s.showtrackinfo_small ? 51 : 43;
+            var controls = typeof controlsHeight === 'number' ? controlsHeight : EoleLayout.controlsHeight(s);
             var width = full ? s.rightplaylist_width : w;
             var infoHeight = infos[view] === 0 ? 0 : Math.min(Math.floor(h / 2), s.trackinfostext_state ? width + 41 : width);
             var body = h - top - controls;
@@ -82,7 +85,7 @@ if (typeof window !== 'undefined' && typeof eoleContainer !== 'undefined') {
     function updateLayout() {
         var state = layoutState();
         var top = !state.compacttitlebar || state.layout_state !== 0 ? 64 : state.compacttitlebar === 1 ? 36 : 50;
-        var plan = EoleLayout.calculate(eoleContainer, window.Width, window.Height, state, EoleScaling.scale(40), EoleScaling.scale(top));
+        var plan = EoleLayout.calculate(eoleContainer, window.Width, window.Height, state, EoleScaling.scale(40), EoleScaling.scale(top), EoleScaling.scale(EoleLayout.controlsHeight(state)));
         Object.keys(plan).forEach(function (name) {
             var child, p = plan[name];
             // columnsUI_eole_x64.fcl has no visualization child, only the _visualization layout does.

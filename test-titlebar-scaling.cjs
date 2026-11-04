@@ -136,6 +136,9 @@ assert.equal(children.top_bar[3], 128);
 const controlsBefore = children.controls;
 root.on_notify_data('interface_scaling_mode', 1);
 assert.equal(children.top_bar[3], 64);
-assert.deepEqual(children.controls, controlsBefore);
+// Task 08: Root now scales Controls too; TitleBar must still keep its own boundary.
+assert.equal(children.controls[3], controlsBefore[3] / 2);
+assert.equal(children.controls[1] + children.controls[3], 1466);
+assert.equal(children.controls[2], controlsBefore[2]);
 assert.equal(notifications, beforeNotify);
 console.log('PASS: TitleBar modes/scales, layout boundaries, hit tests, CUI font, source images, search preservation, no accumulation or rebroadcast, other containers');
