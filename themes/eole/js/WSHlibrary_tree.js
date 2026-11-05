@@ -19,6 +19,47 @@ var properties = {
     DropInplaylist: true
 };
 
+// Panel-local geometry: CUI fonts, GDI widths and mouse coordinates stay physical.
+function treePx(value) { return EoleScaling.scale(value); }
+function treeImage(image) {
+    return EoleScaling.getFactor() === 1 ? image : image.Resize(Math.max(1, treePx(image.Width)), Math.max(1, treePx(image.Height)), 2);
+}
+var treeScrollBase = { normalWidth: cScrollBar.normalWidth, hoverWidth: cScrollBar.hoverWidth,
+    activeWidth: cScrollBar.activeWidth, marginTop: cScrollBar.marginTop, marginBottom: cScrollBar.marginBottom };
+var treeScroll = {};
+var treeScrollAnchor = null;
+function resetTreeMetrics() {
+    properties.headerbar_height = treePx(39);
+    properties.TagSwitcherBarHeight = treePx(40);
+    properties.TagSwitcherBarHeight_old = treePx(30);
+    Object.keys(treeScrollBase).forEach(function (key) { treeScroll[key] = treePx(treeScrollBase[key]); });
+    cPlaylistManager.rowHeight = treePx(30);
+    cPlaylistManager.topbarHeight = treePx(39);
+    cPlaylistManager.botbarHeight = treePx(8);
+    cPlaylistManager.scrollbarWidth = treePx(10);
+}
+function refreshLibraryTreeScale() {
+    if (treeScrollAnchor === null) treeScrollAnchor = sbar.delta / Math.max(1, ui.row_h);
+    if (sbar.draw_timer) { clearInterval(sbar.draw_timer); sbar.draw_timer = false; }
+    sbar.lbtn_up(-1, -1);
+    sbar.leave();
+    pop.leave();
+    but.leave();
+    g_tooltip.Deactivate();
+    resetTreeMetrics();
+    ui.setRowPadding();
+    get_images();
+    g_tagswitcherbar.default_height = properties.TagSwitcherBarHeight;
+    g_tagswitcherbar.margin_left = treePx(6);
+    g_tagswitcherbar.margin_right = treePx(2);
+    g_tagswitcherbar.hide_bt = false;
+    g_tagswitcherbar.getImages();
+    g_resizing.y_min = g_tagswitcherbar.default_height;
+    first_on_size = true;
+    on_size(window.Width, window.Height);
+    window.Repaint();
+}
+
 function setShowInLibrary(){
 	if(getRightPlaylistState()) properties.showInLibrary = properties.showInLibrary_RightPlaylistOn;
 	else properties.showInLibrary = properties.showInLibrary_RightPlaylistOff;
@@ -325,29 +366,29 @@ oTagSwitcherBar = function() {
 	this.setItems_infos();
 	this.hoverItem = -1;
 	this.txt_top_margin = 0;
-	this.margin_right = 2;
-	this.margin_left = 6;
+	this.margin_right = treePx(2);
+	this.margin_left = treePx(6);
 	this.images = {};
 	this.hide_bt = false;
 	this.default_height = properties.TagSwitcherBarHeight;
 	
     this.setHideButton = function(){
-		this.hscr_btn_w = 18
-		var xpts_mtop = Math.ceil((this.h-9)/2);
-		var xpts_mright_prev = Math.floor((this.hscr_btn_w-5)/2);
+		this.hscr_btn_w = treePx(18)
+		var xpts_mtop = Math.ceil((this.h-treePx(9))/2);
+		var xpts_mright_prev = Math.floor((this.hscr_btn_w-treePx(5))/2);
 		this.hide_bt_off = gdi.CreateImage(this.hscr_btn_w, this.h);
 		gb = this.hide_bt_off.GetGraphics();
 			gb.FillSolidRect(0, 0, 1, this.h-1, colors.sidesline);
-			var xpts3 = Array(4+xpts_mright_prev,xpts_mtop, xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,8+xpts_mtop, 5+xpts_mright_prev,7+xpts_mtop, 2+xpts_mright_prev,4+xpts_mtop, 5+xpts_mright_prev,1+xpts_mtop);
-			var xpts4 = Array(4+xpts_mright_prev,1+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,7+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop);
+			var xpts3 = Array(treePx(4)+xpts_mright_prev,xpts_mtop, xpts_mright_prev,treePx(4)+xpts_mtop, treePx(4)+xpts_mright_prev,treePx(8)+xpts_mtop, treePx(5)+xpts_mright_prev,treePx(7)+xpts_mtop, treePx(2)+xpts_mright_prev,treePx(4)+xpts_mtop, treePx(5)+xpts_mright_prev,treePx(1)+xpts_mtop);
+			var xpts4 = Array(treePx(4)+xpts_mright_prev,treePx(1)+xpts_mtop, treePx(1)+xpts_mright_prev,treePx(4)+xpts_mtop, treePx(4)+xpts_mright_prev,treePx(7)+xpts_mtop, treePx(1)+xpts_mright_prev,treePx(4)+xpts_mtop);
 			gb.FillPolygon(colors.inactive_txt, 0, xpts3);
 			gb.FillPolygon(colors.inactive_txt, 0, xpts4);
 		this.hide_bt_off.ReleaseGraphics(gb);
 		this.hide_bt_ov = gdi.CreateImage(this.hscr_btn_w, this.h);
 		gb = this.hide_bt_ov.GetGraphics();
 			gb.FillSolidRect(0, 0, 1, this.h-1, colors.sidesline);
-			var xpts3 = Array(4+xpts_mright_prev,xpts_mtop, xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,8+xpts_mtop, 5+xpts_mright_prev,7+xpts_mtop, 2+xpts_mright_prev,4+xpts_mtop, 5+xpts_mright_prev,1+xpts_mtop);
-			var xpts4 = Array(4+xpts_mright_prev,1+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,7+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop);
+			var xpts3 = Array(treePx(4)+xpts_mright_prev,xpts_mtop, xpts_mright_prev,treePx(4)+xpts_mtop, treePx(4)+xpts_mright_prev,treePx(8)+xpts_mtop, treePx(5)+xpts_mright_prev,treePx(7)+xpts_mtop, treePx(2)+xpts_mright_prev,treePx(4)+xpts_mtop, treePx(5)+xpts_mright_prev,treePx(1)+xpts_mtop);
+			var xpts4 = Array(treePx(4)+xpts_mright_prev,treePx(1)+xpts_mtop, treePx(1)+xpts_mright_prev,treePx(4)+xpts_mtop, treePx(4)+xpts_mright_prev,treePx(7)+xpts_mtop, treePx(1)+xpts_mright_prev,treePx(4)+xpts_mtop);
 			gb.FillPolygon(colors.normal_txt, 0, xpts3);
 			gb.FillPolygon(colors.normal_txt, 0, xpts4);
 		this.hide_bt_ov.ReleaseGraphics(gb);
@@ -356,10 +397,10 @@ oTagSwitcherBar = function() {
     this.getImages = function() {
 		if(properties.darklayout) icon_theme_subfolder = "\\white";
 		else icon_theme_subfolder = "";
-		this.images.library_tree = gdi.Image(theme_img_path + "\\icons"+icon_theme_subfolder+"\\icon_tree.png");
+		this.images.library_tree = treeImage(gdi.Image(theme_img_path + "\\icons"+icon_theme_subfolder+"\\icon_tree.png"));
 		if(this.hide_bt) this.setHideButton();
-		this.images.search_history_icon = gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history.png");
-		this.images.search_history_hover_icon = gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history_hover.png");
+		this.images.search_history_icon = treeImage(gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history.png"));
+		this.images.search_history_hover_icon = treeImage(gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history_hover.png"));
 		this.search_history_bt = new button(this.images.search_history_icon, this.images.search_history_hover_icon, this.images.search_history_hover_icon,"search_history_bt","Change grouping");		
 	};
 	this.getImages();
@@ -1001,17 +1042,19 @@ function userinterface() {
             return ""
         };
     }
-	this.setRowPadding = function(new_padding){
-		if(typeof new_padding !== 'undefined'){
-			if(new_padding<ui.row_p_min) new_padding=ui.row_p_min;
-			this.row_p = new_padding;
-			window.SetProperty("Row Vertical Item Padding", this.row_p);
-			on_size(window.Width, window.Height);
-			window.Repaint();
-		} else {
-			this.row_p = window.GetProperty("Row Vertical Item Padding", 18) + g_fsize - 11;
-		}
-	}
+    this.setRowPadding = function(new_padding) {
+        var base = window.GetProperty("Row Vertical Item Padding", 18);
+        if (typeof new_padding !== 'undefined') {
+            new_padding = Math.max(treePx(this.row_p_min), new_padding);
+            base = (new_padding - g_fsize) / EoleScaling.getFactor() + 11;
+            window.SetProperty("Row Vertical Item Padding", base);
+        }
+        this.row_p = Math.max(1, g_fsize + treePx(base - 11));
+        if (typeof new_padding !== 'undefined') {
+            on_size(window.Width, window.Height);
+            window.Repaint();
+        }
+    }
 	this.setRowPadding();
     this.get_textselcol = function(c) {
         var cc = [R(c), G(c), B(c)];
@@ -1100,14 +1143,17 @@ function userinterface() {
     this.calc_text = function() {
         var i = gdi.CreateImage(1, 1),
             g = i.GetGraphics();
+        this.margin = treePx(window.GetProperty("Margin", 8));
+        this.pad = treePx(window.GetProperty("Tree Indent", 19));
+        this.node_sz_begin = treePx(Math.max(window.GetProperty("Node: Size", 9), 6));
         this.row_h = this.row_p;
-        this.node_sz = Math.min(this.node_sz_begin, this.row_h - 2);
+        this.node_sz = Math.min(this.node_sz_begin, this.row_h - treePx(2));
         sp = Math.round(g.CalcTextWidth(" ", this.font));
-        sp1 = Math.max(Math.round(sp * 1.5), 6);
+        sp1 = Math.max(Math.round(sp * 1.5), treePx(6));
         sp2 = Math.round(g.CalcTextWidth(this.expand, this.font));
         this.symbol_w = this.node_style>=0 ? this.node_sz + sp1 : sp + sp2;
         this.sel = (this.node_style>=0 ? sp1 : sp) / 2;
-        this.tt = this.node_style>=0 ? -Math.ceil(sp1 / 2 - 3) + sp1 : sp;
+        this.tt = this.node_style>=0 ? -Math.ceil(sp1 / 2 - treePx(3)) + sp1 : sp;
         i.ReleaseGraphics(g);
         i = undefined;
     }
@@ -1186,19 +1232,19 @@ function scrollbar() {
         if (this.scrollable_lines > 0) {
             try {
 				if(this.hover || this.b_is_dragging) {
-					width = cScrollBar.hoverWidth;
+					width = treeScroll.hoverWidth;
 					color = colors.scrollbar_hover_cursor;
 					x_pos = this.x+(this.w-width);
-					y_pos = this.y + this.bar_y + cScrollBar.marginTop;
-					height = this.bar_ht-cScrollBar.marginTop-cScrollBar.marginBottom;
+					y_pos = this.y + this.bar_y + treeScroll.marginTop;
+					height = this.bar_ht-treeScroll.marginTop-treeScroll.marginBottom;
 				} else {
-					width = cScrollBar.normalWidth-2;
+					width = treeScroll.normalWidth-treePx(2);
 					color = colors.scrollbar_normal_cursor;
-					x_pos = this.x+(this.w-width)-3;
-					y_pos = this.y + this.bar_y + cScrollBar.marginTop;
+					x_pos = this.x+(this.w-width)-treePx(3);
+					y_pos = this.y + this.bar_y + treeScroll.marginTop;
 					height = this.bar_ht;
 				}
-                gr.FillSolidRect(x_pos, this.y + this.bar_y + cScrollBar.marginTop, width, this.bar_ht-cScrollBar.marginTop-cScrollBar.marginBottom, color);
+                gr.FillSolidRect(x_pos, this.y + this.bar_y + treeScroll.marginTop, width, this.bar_ht-treeScroll.marginTop-treeScroll.marginBottom, color);
             } catch (e) {}
         }
     }
@@ -1238,21 +1284,21 @@ function scrollbar() {
         this.x = x;
         this.y = Math.round(y);
         this.w = w;
-        this.h = h;
-        this.rows_drawn = rows_drawn;
+        this.h = Math.max(0, h);
+        this.rows_drawn = Math.max(0, rows_drawn);
         if (!p.autofit) this.rows_drawn = Math.floor(this.rows_drawn);
         this.row_h = row_h;
         this.but_h = 0;
 		this.height_ratio = 1;
         // draw info
         this.scrollbar_height = this.h*this.height_ratio - this.but_h * 2;
-        this.bar_ht = Math.max(Math.round(this.scrollbar_height * this.rows_drawn / this.row_count), 40);
+        this.bar_ht = Math.min(Math.max(0, this.h), Math.max(Math.round(this.scrollbar_height * this.rows_drawn / Math.max(1, this.row_count)), treePx(40)));
         this.scrollbar_travel = this.scrollbar_height/this.height_ratio - this.bar_ht;
         // scrolling info
-        this.scrollable_lines = this.row_count - this.rows_drawn;
-        this.ratio = this.row_count / this.scrollable_lines;
-        this.bar_y = this.but_h + this.scrollbar_travel * (this.delta * this.ratio) / (this.row_count * this.row_h);
-        this.drag_distance_per_row = this.scrollbar_travel / this.scrollable_lines;
+        this.scrollable_lines = Math.max(0, this.row_count - this.rows_drawn);
+        this.ratio = this.row_count / Math.max(1, this.scrollable_lines);
+        this.bar_y = this.but_h + this.scrollbar_travel * (this.delta * this.ratio) / (Math.max(1, this.row_count) * Math.max(1, this.row_h));
+        this.drag_distance_per_row = this.scrollbar_travel / Math.max(1, this.scrollable_lines);
     }
 
     this.lbtn_up = function(p_x, p_y) {
@@ -1311,7 +1357,7 @@ function scrollbar() {
 			pop.cursor = IDC_HAND;
 		}
         this.hover_o = this.hover;
-        if (!this.b_is_dragging || this.row_count <= this.rows_drawn) return;
+        if (!this.b_is_dragging || this.row_count <= this.rows_drawn || this.drag_distance_per_row <= 0) return;
         this.check_scroll(Math.round((y - this.initial_drag_y - this.but_h) / this.drag_distance_per_row) * this.row_h);
     }
 	this.middle_scroll = function(new_scroll) {
@@ -1328,7 +1374,7 @@ function scrollbar() {
         }
         if (!this.smooth || this.draw_timer === 0) {
             this.delta = this.scroll;
-            this.bar_y = this.but_h + this.scrollbar_travel * (this.delta * this.ratio) / (this.row_count * this.row_h);
+            this.bar_y = this.but_h + this.scrollbar_travel * (this.delta * this.ratio) / (Math.max(1, this.row_count) * Math.max(1, this.row_h));
             p.tree_paint();
         }
     }
@@ -1338,7 +1384,7 @@ function scrollbar() {
             this.s1 += (this.scroll - this.s1) * smoothness;
             this.s2 += (this.s1 - this.s2) * smoothness;
             this.delta += (this.s2 - this.delta) * smoothness;
-            this.bar_y = this.but_h + this.scrollbar_travel * (this.delta * this.ratio) / (this.row_count * this.row_h);
+            this.bar_y = this.but_h + this.scrollbar_travel * (this.delta * this.ratio) / (Math.max(1, this.row_count) * Math.max(1, this.row_h));
             p.tree_paint();
         } else if (this.draw_timer) {
             clearTimeout(this.draw_timer);
@@ -1511,7 +1557,7 @@ function panel_operations() {
         }
         this.f_sw = g.CalcTextWidth("?", g_font.normal);
         this.f_x1 = ui.w - ui.margin - this.f_w[this.filter_by] - this.f_sw;
-        this.s_w2 = this.s_show > 1 ? this.f_x1 - this.s_x - 11 : this.s_w1 - Math.round(ui.row_h * 0.75) - this.s_x + 1;
+        this.s_w2 = this.s_show > 1 ? this.f_x1 - this.s_x - treePx(11) : this.s_w1 - Math.round(ui.row_h * 0.75) - this.s_x + 1;
         im.ReleaseGraphics(g);
         im = undefined;
     }
@@ -1613,9 +1659,9 @@ function panel_operations() {
 
     this.on_size = function() {
         this.f_x1 = ui.w - ui.margin - this.f_w[this.filter_by] - this.f_sw;
-        this.s_x = Math.round(ui.margin + properties.headerbar_height*4/5)-4;
+        this.s_x = Math.round(ui.margin + properties.headerbar_height*4/5)-treePx(4);
         this.s_w1 = ui.w - ui.margin;
-        this.s_w2 = this.s_show > 1 ? this.f_x1 - this.s_x - 11 : this.s_w1 - Math.round(ui.row_h * 0.75) - this.s_x + 1;
+        this.s_w2 = this.s_show > 1 ? this.f_x1 - this.s_x - treePx(11) : this.s_w1 - Math.round(ui.row_h * 0.75) - this.s_x + 1;
         this.ln_sp = this.s_show ? ui.row_h * 0.1 : 0;
         //this.s_h = this.s_show ? ui.row_h + this.ln_sp : ui.margin;
 		this.s_h = properties.headerbar_height + ((p.tag_switcherbar)?g_tagswitcherbar.default_height:0);
@@ -1628,9 +1674,9 @@ function panel_operations() {
             this.sp = ui.row_h * this.rows;
         }
         this.node_y = Math.round((ui.row_h - ui.node_sz) / 2);
-		ui.scr_w = cScrollBar.activeWidth;
+		ui.scr_w = treeScroll.activeWidth;
         var scr_w = ui.scr_w;
-        if (this.scrollbar_show) scr_w += 5;
+        if (this.scrollbar_show) scr_w += treePx(5);
         this.r_mg = Math.max(ui.margin, scr_w);
         sbar.metrics(ui.w - ui.scr_w, this.s_h, Math.max(ui.scr_w, 0), ui.h -  this.s_h, this.rows, ui.row_h);
 
@@ -2128,17 +2174,17 @@ function populate() {
             case 0:
                 if (parent) {
 					if(hover) {
-						gr.FillSolidRect(x + 1, y + Math.floor(ui.node_sz / 2), ui.node_sz - 2, 1, colors.node_icon_soft);
-						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + 1, 1, ui.node_sz - 2, colors.node_icon_soft);
+						gr.FillSolidRect(x + treePx(1), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(2), 1, colors.node_icon_soft);
+						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + treePx(1), 1, ui.node_sz - treePx(2), colors.node_icon_soft);
 					} else {
-						gr.FillSolidRect(x + 2, y + Math.floor(ui.node_sz / 2), ui.node_sz - 4, 1, colors.node_icon_soft);
-						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + 2, 1, ui.node_sz - 4, colors.node_icon_soft);
+						gr.FillSolidRect(x + treePx(2), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(4), 1, colors.node_icon_soft);
+						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + treePx(2), 1, ui.node_sz - treePx(4), colors.node_icon_soft);
 					}
 				} else {
 					if(hover) {
-						gr.FillSolidRect(x + 1, y + Math.floor(ui.node_sz / 2), ui.node_sz - 2, 1, colors.node_icon_soft);
+						gr.FillSolidRect(x + treePx(1), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(2), 1, colors.node_icon_soft);
 					} else {
-						gr.FillSolidRect(x + 2, y + Math.floor(ui.node_sz / 2), ui.node_sz - 4, 1, colors.node_icon_soft);
+						gr.FillSolidRect(x + treePx(2), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(4), 1, colors.node_icon_soft);
 					}
 				}
                 break;
@@ -2147,30 +2193,30 @@ function populate() {
 					if(hover) {
 						gr.FillSolidRect(x, y, ui.node_sz, ui.node_sz, colors.node_bg_bold);
 						gr.DrawRect(x, y, ui.node_sz - 1, ui.node_sz - 1, 1, colors.node_outline_bold);
-						gr.FillSolidRect(x + 2, y + Math.floor(ui.node_sz / 2), ui.node_sz - 4, 1, colors.node_icon_bold);
-						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + 2, 1, ui.node_sz - 4, colors.node_icon_bold);
+						gr.FillSolidRect(x + treePx(2), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(4), 1, colors.node_icon_bold);
+						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + treePx(2), 1, ui.node_sz - treePx(4), colors.node_icon_bold);
 					} else {
 						gr.FillSolidRect(x, y, ui.node_sz, ui.node_sz, colors.node_bg);
 						gr.DrawRect(x, y, ui.node_sz - 1, ui.node_sz - 1, 1, colors.node_outline);
-						gr.FillSolidRect(x + 2, y + Math.floor(ui.node_sz / 2), ui.node_sz - 4, 1, colors.node_icon);
-						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + 2, 1, ui.node_sz - 4, colors.node_icon);
+						gr.FillSolidRect(x + treePx(2), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(4), 1, colors.node_icon);
+						gr.FillSolidRect(x + Math.floor(ui.node_sz / 2), y + treePx(2), 1, ui.node_sz - treePx(4), colors.node_icon);
 					}
 				} else {
 					gr.FillSolidRect(x, y, ui.node_sz, ui.node_sz, colors.node_bg_bold);
 					gr.DrawRect(x, y, ui.node_sz - 1, ui.node_sz - 1, 1, colors.node_outline_bold);
-					gr.FillSolidRect(x + 2, y + Math.floor(ui.node_sz / 2), ui.node_sz - 4, 1, colors.node_icon_bold);
+					gr.FillSolidRect(x + treePx(2), y + Math.floor(ui.node_sz / 2), ui.node_sz - treePx(4), 1, colors.node_icon_bold);
 				}
                 break;
             case 2:
 				if (parent) {
 					if(hover) {
-						gr.FillPolygon(colors.node_bg_bold, 1, [x+2,y,x+6,y+5,x+2,y+9]);
+						gr.FillPolygon(colors.node_bg_bold, 1, [x+treePx(2),y,x+treePx(6),y+treePx(5),x+treePx(2),y+treePx(9)]);
 					} else {
-						gr.DrawLine(x+2,y+1,x+5,y+4,1,colors.node_bg_bold);
-						gr.DrawLine(x+5,y+4,x+2,y+7,1,colors.node_bg_bold);
+						gr.DrawLine(x+treePx(2),y+treePx(1),x+treePx(5),y+treePx(4),1,colors.node_bg_bold);
+						gr.DrawLine(x+treePx(5),y+treePx(4),x+treePx(2),y+treePx(7),1,colors.node_bg_bold);
 					}
 				}
-				else gr.FillPolygon(colors.node_bg_bold, 1, [x+7,y,x+7,y+7,x,y+7]);
+				else gr.FillPolygon(colors.node_bg_bold, 1, [x+treePx(7),y,x+treePx(7),y+treePx(7),x,y+treePx(7)]);
                 break;
         }
     }
@@ -2948,10 +2994,10 @@ function populate() {
 	}
     this.get_ix = function(x, y, simple, type) {
         var ix;
-        if (y > p.s_h) ix = Math.round((y + (simple ? sbar.scroll : sbar.delta) - p.s_h - ui.row_h * 0.5) / ui.row_h);
+        if (y >= p.s_h && y < ui.h && x >= 0 && x < ui.w - ui.scr_w) ix = Math.floor((y + sbar.delta - p.s_h) / ui.row_h);
         else ix = -1;
         if (simple) return ix;
-        if (this.tree.length > ix && ix >= 0 && x < ui.w - 10 && y > p.s_h && this.check_ix(this.tree[ix], x, y, type)) return ix;
+        if (this.tree.length > ix && ix >= 0 && x < ui.w - treePx(10) && y >= p.s_h && this.check_ix(this.tree[ix], x, y, type)) return ix;
         else return -1;
     }
 
@@ -3080,14 +3126,19 @@ function populate() {
 
 
 function on_size(w, h) {
-	ui.w = w;
-	ui.h = h;
+	ui.w = typeof w === "number" ? w : window.Width;
+	ui.h = typeof h === "number" ? h : window.Height;
 	ww = ui.w;
 	wh = ui.h;
 	if (!ui.w || !ui.h) return;
 	if(window.IsVisible || first_on_size){
 		ui.get_font();
 		p.on_size();
+        if (treeScrollAnchor !== null) {
+            sbar.delta = sbar.scroll = sbar.s1 = sbar.s2 = Math.max(0, Math.min(treeScrollAnchor * ui.row_h, sbar.scrollable_lines * ui.row_h));
+            sbar.metrics(sbar.x, sbar.y, sbar.w, sbar.h, sbar.rows_drawn, ui.row_h);
+            treeScrollAnchor = null;
+        }
 		if (p.s_show || ui.scrollbar_show) but.refresh(true);
 		jS.on_size();
 		if(properties.DropInplaylist) pman.setSize(ui.w, 0, ui.w, ui.h);
@@ -3803,7 +3854,7 @@ function button_manager() {
             b_x = ui.w - ui.scr_w - 1;
             byUp = p.s_h;
             byDn = sbar.y + sbar.h - ui.scr_w;
-            fw = p.f_w[p.filter_by] + p.f_sw + 12;
+            fw = p.f_w[p.filter_by] + p.f_sw + treePx(12);
             qx = ui.margin-1;
             qy = sL.y;
             qh = p.s_sp;
@@ -3832,7 +3883,7 @@ function button_manager() {
             }, "", function() {
                 if(!sL.lbtn_down) sL.clear();
             }, "Reset filter");
-            this.btns.filter = new btn(p.f_x1 - 12, sL.y, fw, p.s_sp, 5, ui.font, "", "", {
+            this.btns.filter = new btn(p.f_x1 - treePx(12), sL.y, fw, p.s_sp, 5, ui.font, "", "", {
                 normal: images.settings_off,
                 hover: images.settings_hover
             }, "", function() {
@@ -5066,10 +5117,11 @@ function get_images() {
 		gb.SetSmoothingMode(0);
 	images.resetIcon_dn.ReleaseGraphics(gb);
 
+	["search_icon", "settings_off", "settings_hover", "resetIcon_off", "resetIcon_ov", "resetIcon_dn"].forEach(function (key) { images[key] = treeImage(images[key]); });
 	reset_bt = new button(images.resetIcon_off, images.resetIcon_ov, images.resetIcon_dn,"reset_bt", "Reset filter");
 };
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { refreshLibraryTreeScale(); return; }
     switch(name) {
         case "use_ratings_file_tags":
             globalProperties.use_ratings_file_tags = info;
@@ -5225,6 +5277,7 @@ function toggleBlurWallpaper(wallpaper_blur_state){
 	window.Repaint();
 }
 function on_init() {
+    resetTreeMetrics();
 	get_font();
     get_colors();
 	get_images();
