@@ -1,3 +1,36 @@
+// Local geometry only: fonts, measured text and host mouse coordinates are physical.
+var filterScroll = Object.assign({}, cScrollBar);
+var filterScrollBase = Object.assign({}, cScrollBar);
+function filterPx(value) { return EoleScaling.scale(value); }
+function filterZoom(value) { return filterPx(Math.round(value * g_zoom_percent / 100)); }
+function filterRowHeight(base) { return Math.max(1, g_fsize + filterPx(Math.floor(base * g_zoom_percent / 100) - 11)); }
+function filterImage(image) {
+    return EoleScaling.getFactor() === 1 ? image : image.Resize(Math.max(1, filterPx(image.Width)), Math.max(1, filterPx(image.Height)), 2);
+}
+function filterHitIndex(browser, x, y, offset) {
+    if (x < browser.x + browser.marginLR || x >= browser.x + browser.w || y < browser.y || y >= browser.y + browser.h) return -1;
+    var row = Math.floor((y + offset - browser.y - properties.first_item_top_margin) / browser.rowHeight);
+    var col = Math.floor((x - browser.x - browser.marginLR) / browser.thumbnailWidth);
+    var index = row * browser.totalColumns + col;
+    return row < 0 || col < 0 || col >= browser.totalColumns || index >= browser.groups.length ? -1 : index;
+}
+function refreshFiltersScale() {
+    var anchor = scroll_ / Math.max(1, brw.rowHeight) * brw.totalColumns;
+    if (filterScroll.timerID) { clearInterval(filterScroll.timerID); filterScroll.timerID = false; }
+    brw.scrollbar.on_mouse('up', -1, -1);
+    get_metrics();
+    g_tagswitcherbar.hide_bt = false;
+    g_tagswitcherbar.getImages();
+    get_images();
+    setButtons();
+    first_on_size = true;
+    on_size(window.Width, window.Height);
+    scroll = scroll_ = check_scroll(anchor / Math.max(1, brw.totalColumns) * brw.rowHeight);
+    brw.scrollbar.updateScrollbar();
+    brw.scrollbar.setCursorButton();
+    g_resizing.y_min = g_tagswitcherbar.default_height;
+    window.Repaint();
+}
 var images = {
     path: theme_img_path + "\\",
     glass_reflect: null,
@@ -274,7 +307,7 @@ function on_load_image_done(tid, image){
                 brw.groups[k].load_requested = 2;
                 brw.groups[k].cover_img = g_image_cache.getit(brw.groups[k].metadb, k, image);
 
-                if(!isScrolling && !cScrollBar.timerID) {
+                if(!isScrolling && !filterScroll.timerID) {
                     if(k < brw.groups.length && k >= g_start_ && k <= g_end_) {
                         if(!timers.coverDone) {
                             timers.coverDone = setTimeout(function() {
@@ -310,7 +343,7 @@ function on_get_album_art_done(metadb, art_id, image, image_path) {
                 if(brw.groups[i].metadb.Compare(metadb)) {
                     brw.groups[i].cover_img = g_image_cache.getit(metadb, i, image);
 
-                    //if(!isScrolling && !cScrollBar.timerID) {
+                    //if(!isScrolling && !filterScroll.timerID) {
                         if(i < brw.groups.length && i >= g_start_ && i <= g_end_) {
                             if(!timers.coverDone) {
                                 timers.coverDone = setTimeout(function() {
@@ -336,7 +369,7 @@ function on_get_album_art_done(metadb, art_id, image, image_path) {
         if(i < tot && i>-1) {
             if(brw.groups[i].metadb) {
                 brw.groups[i].cover_img = g_image_cache.getit(metadb, i, image);
-                //if(!isScrolling && !cScrollBar.timerID) {
+                //if(!isScrolling && !filterScroll.timerID) {
                     if(i < brw.groups.length && i >= g_start_ && i <= g_end_) {
                         if(!timers.coverDone) {
                             timers.coverDone = setTimeout(function() {
@@ -640,8 +673,8 @@ oPlaylistManager = function(name) {
                 // get active item index at x,y coords...
                 this.activeIndex = -1;
                 if(this.ishover) {
-                    this.activeRow = Math.ceil((y-cPlaylistManager.topbarHeight - this.y +30) / cPlaylistManager.rowHeight) - 1;
-                    this.activeIndex = Math.ceil((y-cPlaylistManager.topbarHeight - this.y+30) / cPlaylistManager.rowHeight) + this.scroll - 1;
+                    this.activeRow = Math.ceil((y-cPlaylistManager.topbarHeight - this.y + filterPx(30)) / cPlaylistManager.rowHeight) - 1;
+                    this.activeIndex = Math.ceil((y-cPlaylistManager.topbarHeight - this.y + filterPx(30)) / cPlaylistManager.rowHeight) + this.scroll - 1;
 					if(this.activeIndex>this.playlists.length) this.activeIndex = -1
                 } else this.activeRow = -1
                 if(this.activeIndex != this.activeIndexSaved) {
@@ -802,6 +835,7 @@ oFilterBox = function() {
 			gb.DrawEllipse(w-8, 2.8, 7, 7.2, 1, colors.full_txt);
 			gb.SetSmoothingMode(0);
 		this.images.search_icon.ReleaseGraphics(gb);*/
+		this.images.search_icon = filterImage(this.images.search_icon);
 		this.search_bt = new button(this.images.search_icon, this.images.search_icon, this.images.search_icon,"search_bt", "Filter items");
 
         this.images.resetIcon_off = gdi.CreateImage(w, w);
@@ -828,6 +862,7 @@ oFilterBox = function() {
             gb.SetSmoothingMode(0);
         this.images.resetIcon_dn.ReleaseGraphics(gb);
 
+        ["resetIcon_off", "resetIcon_ov", "resetIcon_dn"].forEach(function(key) { this.images[key] = filterImage(this.images[key]); }, this);
         this.reset_bt = new button(this.images.resetIcon_off, this.images.resetIcon_ov, this.images.resetIcon_dn,"reset_bt", "Reset filter");
 	};
 	//this.getImages();
@@ -872,14 +907,14 @@ oFilterBox = function() {
 	this.draw = function(gr, x, y) {
         var bx = x;
 		var by = y + properties.headerBarPaddingTop;
-        var bw = this.inputbox.w + Math.round(44 * g_zoom_percent / 100);
+        var bw = this.inputbox.w + filterZoom(44);
 
         if(this.inputbox.text.length > 0) {
             this.reset_bt.draw(gr, bx+1, by+1, 255);
         } else {
 			this.search_bt.draw(gr, bx-1, by-2, 255);
         };
-		this.inputbox.draw(gr, bx+Math.round(22 * g_zoom_percent / 100)+5, by, 0, 0);
+		this.inputbox.draw(gr, bx+filterZoom(22)+5, by, 0, 0);
     };
     this.on_mouse = function(event, x, y, delta) {
         switch(event) {
@@ -1035,22 +1070,22 @@ oTagSwitcherBar = function() {
 	this.default_height = properties.TagSwitcherBarHeight;
 	
     this.setHideButton = function(){
-		this.hscr_btn_w = 18
-		var xpts_mtop = Math.ceil((this.h-9)/2);
-		var xpts_mright_prev = Math.floor((this.hscr_btn_w-5)/2);
+		this.hscr_btn_w = filterPx(18)
+		var xpts_mtop = Math.ceil((this.h-filterPx(9))/2);
+		var xpts_mright_prev = Math.floor((this.hscr_btn_w-filterPx(5))/2);
 		this.hide_bt_off = gdi.CreateImage(this.hscr_btn_w, this.h);
 		gb = this.hide_bt_off.GetGraphics();
 			gb.FillSolidRect(0, 0, 1, this.h-1, colors.sidesline);
-			var xpts3 = Array(4+xpts_mright_prev,xpts_mtop, xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,8+xpts_mtop, 5+xpts_mright_prev,7+xpts_mtop, 2+xpts_mright_prev,4+xpts_mtop, 5+xpts_mright_prev,1+xpts_mtop);
-			var xpts4 = Array(4+xpts_mright_prev,1+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,7+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop);
+			var xpts3 = Array(filterPx(4)+xpts_mright_prev,xpts_mtop, xpts_mright_prev,filterPx(4)+xpts_mtop, filterPx(4)+xpts_mright_prev,filterPx(8)+xpts_mtop, filterPx(5)+xpts_mright_prev,filterPx(7)+xpts_mtop, filterPx(2)+xpts_mright_prev,filterPx(4)+xpts_mtop, filterPx(5)+xpts_mright_prev,filterPx(1)+xpts_mtop);
+			var xpts4 = Array(filterPx(4)+xpts_mright_prev,filterPx(1)+xpts_mtop, filterPx(1)+xpts_mright_prev,filterPx(4)+xpts_mtop, filterPx(4)+xpts_mright_prev,filterPx(7)+xpts_mtop, filterPx(1)+xpts_mright_prev,filterPx(4)+xpts_mtop);
 			gb.FillPolygon(colors.btn_inactive_txt, 0, xpts3);
 			gb.FillPolygon(colors.btn_inactive_txt, 0, xpts4);
 		this.hide_bt_off.ReleaseGraphics(gb);
 		this.hide_bt_ov = gdi.CreateImage(this.hscr_btn_w, this.h);
 		gb = this.hide_bt_ov.GetGraphics();
 			gb.FillSolidRect(0, 0, 1, this.h-1, colors.sidesline);
-			var xpts3 = Array(4+xpts_mright_prev,xpts_mtop, xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,8+xpts_mtop, 5+xpts_mright_prev,7+xpts_mtop, 2+xpts_mright_prev,4+xpts_mtop, 5+xpts_mright_prev,1+xpts_mtop);
-			var xpts4 = Array(4+xpts_mright_prev,1+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop, 4+xpts_mright_prev,7+xpts_mtop, 1+xpts_mright_prev,4+xpts_mtop);
+			var xpts3 = Array(filterPx(4)+xpts_mright_prev,xpts_mtop, xpts_mright_prev,filterPx(4)+xpts_mtop, filterPx(4)+xpts_mright_prev,filterPx(8)+xpts_mtop, filterPx(5)+xpts_mright_prev,filterPx(7)+xpts_mtop, filterPx(2)+xpts_mright_prev,filterPx(4)+xpts_mtop, filterPx(5)+xpts_mright_prev,filterPx(1)+xpts_mtop);
+			var xpts4 = Array(filterPx(4)+xpts_mright_prev,filterPx(1)+xpts_mtop, filterPx(1)+xpts_mright_prev,filterPx(4)+xpts_mtop, filterPx(4)+xpts_mright_prev,filterPx(7)+xpts_mtop, filterPx(1)+xpts_mright_prev,filterPx(4)+xpts_mtop);
 			gb.FillPolygon(colors.normal_txt, 0, xpts3);
 			gb.FillPolygon(colors.normal_txt, 0, xpts4);
 		this.hide_bt_ov.ReleaseGraphics(gb);
@@ -1059,10 +1094,10 @@ oTagSwitcherBar = function() {
     this.getImages = function() {
 		if(properties.darklayout) icon_theme_subfolder = "\\white";
 		else icon_theme_subfolder = "";
-		this.images.library_tree = gdi.Image(theme_img_path + "\\icons"+icon_theme_subfolder+"\\icon_tree.png");
+		this.images.library_tree = filterImage(gdi.Image(theme_img_path + "\\icons"+icon_theme_subfolder+"\\icon_tree.png"));
 		if(this.hide_bt) this.setHideButton();
-		this.images.search_history_icon = gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history.png");
-		this.images.search_history_hover_icon = gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history_hover.png");
+		this.images.search_history_icon = filterImage(gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history.png"));
+		this.images.search_history_hover_icon = filterImage(gdi.Image(theme_img_path  + "\\icons"+icon_theme_subfolder+"\\search_history_hover.png"));
 		this.search_history_bt = new button(this.images.search_history_icon, this.images.search_history_hover_icon, this.images.search_history_hover_icon,"search_history_bt","Change grouping");		
 	};
 	this.getImages();
@@ -1076,7 +1111,7 @@ oTagSwitcherBar = function() {
         this.w = w;
 		this.h = h;
 		this.font_size = font_size;
-		if(!this.hide_bt) this.setHideButton();
+		if(!this.hide_bt || this.hide_bt.h !== this.h || this.hide_bt.w !== filterPx(18)) this.setHideButton();
     };
 	this.draw = function(gr, x, y) {
 		this.x = x;
@@ -1515,7 +1550,7 @@ oScrollbar = function(themed) {
         // normal cursor Image
         this.cursorImage_normal = gdi.CreateImage(this.cursorw, this.cursorh);
         var gb = this.cursorImage_normal.GetGraphics();
-		gb.FillSolidRect(this.cursorw-cScrollBar.normalWidth-1, cScrollBar.marginTop, cScrollBar.normalWidth-2, this.cursorh-cScrollBar.marginTop-cScrollBar.marginBottom, colors.scrollbar_normal_cursor);
+		gb.FillSolidRect(this.cursorw-filterScroll.normalWidth-1, filterScroll.marginTop, filterScroll.normalWidth-2, this.cursorh-filterScroll.marginTop-filterScroll.marginBottom, colors.scrollbar_normal_cursor);
 
         this.cursorImage_normal.ReleaseGraphics(gb);
 
@@ -1523,13 +1558,13 @@ oScrollbar = function(themed) {
         this.cursorImage_hover = gdi.CreateImage(this.cursorw, this.cursorh);
         gb = this.cursorImage_hover.GetGraphics();
         // Draw Themed Scrollbar (lg/col)
-		gb.FillSolidRect(this.cursorw-cScrollBar.hoverWidth, 0, cScrollBar.hoverWidth, this.cursorh,colors.scrollbar_hover_cursor);
+		gb.FillSolidRect(this.cursorw-filterScroll.hoverWidth, 0, filterScroll.hoverWidth, this.cursorh,colors.scrollbar_hover_cursor);
         this.cursorImage_hover.ReleaseGraphics(gb);
 
         // down cursor Image
         this.cursorImage_down = gdi.CreateImage(this.cursorw, this.cursorh);
         gb = this.cursorImage_down.GetGraphics();
-		gb.FillSolidRect(this.cursorw-cScrollBar.downWidth, 0, cScrollBar.downWidth, this.cursorh,colors.scrollbar_down_cursor);
+		gb.FillSolidRect(this.cursorw-filterScroll.downWidth, 0, filterScroll.downWidth, this.cursorh,colors.scrollbar_down_cursor);
 
         this.cursorImage_down.ReleaseGraphics(gb);
 
@@ -1545,7 +1580,7 @@ oScrollbar = function(themed) {
 		//gr.FillSolidRect(this.x, this.y, 1, this.h, this.color_txt & 0x05ffffff);
 
         // scrollbar buttons
-        if(cScrollBar.visible) this.buttons[this.buttonType.cursor].draw(gr, this.x, this.cursory, 255);
+        if(filterScroll.visible) this.buttons[this.buttonType.cursor].draw(gr, this.x, this.cursory, 255);
         if(this.showButtons && properties.drawUpAndDownScrollbar) {
             this.buttons[this.buttonType.up].draw(gr, this.x, this.y, 255);
             this.buttons[this.buttonType.down].draw(gr, this.x, this.areay + this.areah, 255);
@@ -1558,16 +1593,17 @@ oScrollbar = function(themed) {
         this.rowh = properties.rowHeight;
         this.totalh = this.total * this.rowh;
         // set scrollbar visibility
-        cScrollBar.visible = (this.totalh > brw.h);
+        filterScroll.visible = (this.totalh > brw.h);
         // set cursor width/height
-        this.cursorw = cScrollBar.activeWidth;
+        this.cursorw = filterScroll.activeWidth;
         if(this.total > 0) {
             this.cursorh = Math.round((brw.h / this.totalh) * this.areah);
-            if(this.cursorh < cScrollBar.minCursorHeight) this.cursorh = cScrollBar.minCursorHeight;
-			if(this.cursorh > cScrollBar.maxCursorHeight) this.cursorh = cScrollBar.maxCursorHeight;
+            if(this.cursorh < filterScroll.minCursorHeight) this.cursorh = filterScroll.minCursorHeight;
+			if(this.cursorh > filterScroll.maxCursorHeight) this.cursorh = filterScroll.maxCursorHeight;
         } else {
-            this.cursorh = cScrollBar.minCursorHeight;
+            this.cursorh = filterScroll.minCursorHeight;
         };
+        this.cursorh = Math.max(1, Math.min(this.cursorh, Math.max(1, this.areah)));
         // set cursor y pos
         this.setCursorY();
         if(this.cursorh != prev_cursorh) this.setCursorButton();
@@ -1575,16 +1611,16 @@ oScrollbar = function(themed) {
 
     this.setCursorY = function() {
         // set cursor y pos
-        var ratio = scroll / (this.totalh - brw.h);
+        var ratio = Math.max(0, Math.min(1, scroll / Math.max(1, this.totalh - brw.h)));
         this.cursory = this.areay + Math.round((this.areah - this.cursorh) * ratio);
     };
 
     this.setSize = function() {
-        if(properties.drawUpAndDownScrollbar) this.buttonh = cScrollBar.width;
+        if(properties.drawUpAndDownScrollbar) this.buttonh = filterScroll.width;
 		else this.buttonh = 0;
-        this.x = brw.x + brw.w-cScrollBar.activeWidth+(brw.draw_right_line?0:1);
+        this.x = brw.x + brw.w-filterScroll.activeWidth+(brw.draw_right_line?0:1);
         this.y = brw.y - properties.headerBarHeight*0;
-        this.w = cScrollBar.activeWidth;
+        this.w = filterScroll.activeWidth;
         this.h = brw.h + properties.headerBarHeight*0;
         if(this.showButtons) {
             this.areay = this.y + this.buttonh;
@@ -1598,9 +1634,9 @@ oScrollbar = function(themed) {
 
     this.setScrollFromCursorPos = function() {
         // calc ratio of the scroll cursor to calc the equivalent item for the full list (with gh)
-        var ratio = (this.cursory - this.areay) / (this.areah - this.cursorh);
+        var ratio = Math.max(0, Math.min(1, (this.cursory - this.areay) / Math.max(1, this.areah - this.cursorh)));
         // calc idx of the item (of the full list with gh) to display at top of the panel list (visible)
-        scroll = Math.round((this.totalh - brw.h) * ratio);
+        scroll = Math.round(Math.max(0, this.totalh - brw.h) * ratio);
     };
 
     this.cursorCheck = function(event, x, y) {
@@ -1691,13 +1727,13 @@ oScrollbar = function(themed) {
                                     this.buttonClick = true;
                                     scroll = scroll - scroll_step;
                                     scroll = check_scroll(scroll);
-                                    if(!cScrollBar.timerID) {
-                                        cScrollBar.timerID = setInterval(function() {
-                                            if(cScrollBar.timerCounter > 6) {
+                                    if(!filterScroll.timerID) {
+                                        filterScroll.timerID = setInterval(function() {
+                                            if(filterScroll.timerCounter > 6) {
                                                 scroll = scroll - scroll_step;
                                                 scroll = check_scroll(scroll);
                                             } else {
-                                                cScrollBar.timerCounter++;
+                                                filterScroll.timerCounter++;
                                             };
                                         }, 80);
                                     };
@@ -1709,13 +1745,13 @@ oScrollbar = function(themed) {
                                     this.buttonClick = true;
                                     scroll = scroll + scroll_step;
                                     scroll = check_scroll(scroll);
-                                    if(!cScrollBar.timerID) {
-                                        cScrollBar.timerID = setInterval(function() {
-                                            if(cScrollBar.timerCounter > 6) {
+                                    if(!filterScroll.timerID) {
+                                        filterScroll.timerID = setInterval(function() {
+                                            if(filterScroll.timerCounter > 6) {
                                                 scroll = scroll + scroll_step;
                                                 scroll = check_scroll(scroll);
                                             } else {
-                                                cScrollBar.timerCounter++;
+                                                filterScroll.timerCounter++;
                                             };
                                         }, 80);
                                     };
@@ -1730,13 +1766,13 @@ oScrollbar = function(themed) {
                             this.buttonClick = true;
                             scroll = scroll - scroll_step_page;
                             scroll = check_scroll(scroll);
-                            if(!cScrollBar.timerID) {
-                                cScrollBar.timerID = setInterval(function() {
-                                    if(cScrollBar.timerCounter > 6 && g_cursor.y < brw.scrollbar.cursory) {
+                            if(!filterScroll.timerID) {
+                                filterScroll.timerID = setInterval(function() {
+                                    if(filterScroll.timerCounter > 6 && g_cursor.y < brw.scrollbar.cursory) {
                                         scroll = scroll - scroll_step_page;
                                         scroll = check_scroll(scroll);
                                     } else {
-                                        cScrollBar.timerCounter++;
+                                        filterScroll.timerCounter++;
                                     };
                                 }, 80);
                             };
@@ -1745,13 +1781,13 @@ oScrollbar = function(themed) {
                             this.buttonClick = true;
                             scroll = scroll + scroll_step_page;
                             scroll = check_scroll(scroll);
-                            if(!cScrollBar.timerID) {
-                                cScrollBar.timerID = setInterval(function() {
-                                    if(cScrollBar.timerCounter > 6 && g_cursor.y > brw.scrollbar.cursory + brw.scrollbar.cursorh) {
+                            if(!filterScroll.timerID) {
+                                filterScroll.timerID = setInterval(function() {
+                                    if(filterScroll.timerCounter > 6 && g_cursor.y > brw.scrollbar.cursory + brw.scrollbar.cursorh) {
                                         scroll = scroll + scroll_step_page;
                                         scroll = check_scroll(scroll);
                                     } else {
-                                        cScrollBar.timerCounter++;
+                                        filterScroll.timerCounter++;
                                     };
                                 }, 80);
                             };
@@ -1761,11 +1797,11 @@ oScrollbar = function(themed) {
                 break;
             case "right":
             case "up":
-                if(cScrollBar.timerID) {
-                    window.ClearInterval(cScrollBar.timerID);
-                    cScrollBar.timerID = false;
+                if(filterScroll.timerID) {
+                    window.ClearInterval(filterScroll.timerID);
+                    filterScroll.timerID = false;
                 };
-                cScrollBar.timerCounter = -1;
+                filterScroll.timerCounter = -1;
 
                 this.cursorCheck(event, x, y);
                 for(var i = 1; i < 3; i++) {
@@ -1856,7 +1892,7 @@ oBrowser = function(name) {
     this.rows = [];
     this.SHIFT_start_id = null;
     this.SHIFT_count = 0;
-    this.scrollbar = new oScrollbar(themed = cScrollBar.themed);
+    this.scrollbar = new oScrollbar(themed = filterScroll.themed);
     this.keypressed = false;
     this.selectedIndex = -1;
     this.margin_left = 5;
@@ -1911,14 +1947,14 @@ oBrowser = function(name) {
             case 3:
                 // *** STAMP MODES ***
                 this.stampDrawMode = (properties.displayMode == 1 ? true : false);
-                this.thumb_w = properties.thumbnailWidth;
+                this.thumb_w = filterPx(Math.floor(properties.thumbnailWidth * g_zoom_percent / 100));
                 this.marginLR = 0;
                 // set margins betweens album stamps
                 if(properties.displayMode == 1) {
                     this.marginTop = 0;
                     this.marginBot = 0;
                     this.marginSide = 0;
-                    this.marginCover = 10;
+                    this.marginCover = filterPx(10);
 					this.marginLR = 0;
                 } else if(properties.displayMode == 3 && properties.displayModeGridNoText){
                     this.marginTop = 0;
@@ -1952,7 +1988,7 @@ oBrowser = function(name) {
 				}
                 // Adjust Row & showList bloc Height
                 if(properties.displayMode == 1) {
-                    this.rowHeight = 5 + cover.max_w + this.firstRowHeight + this.secondRowHeight + properties.botStampHeight; //properties.botStampHeight;
+                    this.rowHeight = filterPx(5) + cover.max_w + this.firstRowHeight + this.secondRowHeight + properties.botStampHeight; //properties.botStampHeight;
                 } else {
                     this.rowHeight = cover.max_w;
                 };
@@ -1967,7 +2003,7 @@ oBrowser = function(name) {
                 this.marginTop = (properties.displayMode > 0 ? 0 : 0);
                 this.marginBot = (properties.displayMode > 0 ? 0 : 0);
                 this.marginSide = 0;
-                this.marginCover = (properties.displayMode > 0 ? 7 : 5);
+                this.marginCover = filterPx(properties.displayMode > 0 ? 7 : 5);
                 // Adjust Column
                 this.totalColumns = 1;
                 // count total of rows for the whole library
@@ -2036,7 +2072,7 @@ oBrowser = function(name) {
 
         this.update();
 
-        if(properties.DropInplaylist) pman.setSize(ww, y + 45, ww, h - 90);
+        if(properties.DropInplaylist) pman.setSize(ww, y + filterPx(45), ww, Math.max(0, h - filterPx(90)));
     };
     this.setList = function() {
         var end = this.groups.length;
@@ -3406,12 +3442,12 @@ oBrowser = function(name) {
 				//gr.FillSolidRect(0, 0, ww, brw.y-1, colors.lightgrey_bg);
 				height_top_fix1 = (properties.showTagSwitcherBar) ? g_tagswitcherbar.default_height-1 : 0;
 				height_top_fix2 = (properties.showTagSwitcherBar) ? g_tagswitcherbar.default_height : 0;
-                gr.FillSolidRect(this.x, height_top_fix1, this.w + (cScrollBar.enabled ? cScrollBar.width : 0), properties.headerBarHeight+(properties.showTagSwitcherBar ? 1 : 0), colors.headerbar_bg);
+                gr.FillSolidRect(this.x, height_top_fix1, this.w + (filterScroll.enabled ? filterScroll.width : 0), properties.headerBarHeight+(properties.showTagSwitcherBar ? 1 : 0), colors.headerbar_bg);
                 gr.FillSolidRect(this.x, height_top_fix2+properties.headerBarHeight, this.w - this.x -((this.draw_right_line)?1:0), 1, colors.headerbar_line);
 
 				if(g_filterbox.inputbox.text.length==0) {
 					var text_width = gr.CalcTextWidth(boxText,g_font.min1)
-					var tx = cFilterBox.x + cFilterBox.w + Math.round(22 * g_zoom_percent / 100) + 5 - text_width;
+					var tx = cFilterBox.x + cFilterBox.w + filterZoom(22) + 5 - text_width;
 
 					var tw = this.w - tx - 7;
 					//this.x + (cx * this.thumbnailWidth) + this.marginSide + this.marginLR;
@@ -3432,7 +3468,7 @@ oBrowser = function(name) {
 			else if(this.draw_right_line) gr.FillSolidRect(ww-1, 0, 1, wh, colors.sidesline);
 
             // draw scrollbar
-            if(cScrollBar.enabled && pman.state !=1) {
+            if(filterScroll.enabled && pman.state !=1) {
                 this.scrollbar && this.scrollbar.draw(gr);
             };
 		};
@@ -3553,10 +3589,10 @@ oBrowser = function(name) {
         this.activeIndex = -1;
 		this.is_hover_scrollbar = this.scrollbar._isHover(x, y);
         if(this.ishover && !this.is_hover_scrollbar) {
-            this.activeRow = Math.ceil((y + scroll_ - this.y) / this.rowHeight) - 1;
+            this.activeRow = Math.floor((y + scroll_ - this.y - properties.first_item_top_margin) / this.rowHeight);
             if(y > this.y && x > this.x && x < this.x + this.w) {
                 this.activeColumn = Math.ceil((x - this.x - this.marginLR) / this.thumbnailWidth) - 1;
-                this.activeIndex = (this.activeRow * this.totalColumns) + this.activeColumn;
+                this.activeIndex = filterHitIndex(this, x, y, scroll_);
                 this.activeIndex = this.activeIndex > this.groups.length - 1 ? -1 : this.activeIndex;
             };
         }
@@ -3571,7 +3607,7 @@ oBrowser = function(name) {
 				this.drag_clicked_x = x;
 				this.drag_clicked_y = y;
 				if(this.clearSelectedItemsOnNextClick) this.clearSelectedItem();
-				if(cScrollBar.enabled && cScrollBar.visible && this.scrollbar._isHover(x, y)) {
+				if(filterScroll.enabled && filterScroll.visible && this.scrollbar._isHover(x, y)) {
 					this.scrollbar && this.scrollbar.on_mouse(event, x, y);
 				}
                 else if(this.ishover) {
@@ -3595,7 +3631,7 @@ oBrowser = function(name) {
 						this.items_sent = true;
 					}
 				}
-                if(cScrollBar.enabled && cScrollBar.visible) {
+                if(filterScroll.enabled && filterScroll.visible) {
                     this.scrollbar && this.scrollbar.on_mouse(event, x, y);
                 };
                 break;
@@ -3615,7 +3651,7 @@ oBrowser = function(name) {
                         };
                     };
                 } else {
-                    if(cScrollBar.enabled && cScrollBar.visible) {
+                    if(filterScroll.enabled && filterScroll.visible) {
                         this.scrollbar && this.scrollbar.on_mouse(event, x, y);
                     };
                 };
@@ -3636,13 +3672,13 @@ oBrowser = function(name) {
 					this.repaint();
 				}
                 if(!this.ishover) {
-                    if(cScrollBar.enabled && cScrollBar.visible) {
+                    if(filterScroll.enabled && filterScroll.visible) {
                         this.scrollbar && this.scrollbar.on_mouse(event, x, y);
                     };
                 };
                 break;
             case "move":
-                if(cScrollBar.enabled && cScrollBar.visible) {
+                if(filterScroll.enabled && filterScroll.visible) {
                     this.scrollbar && this.scrollbar.on_mouse(event, x, y);
                 };
 				if(!(this.scrollbar.cursorDrag || this.scrollbar.cursorHover) && !this.is_hover_scrollbar){
@@ -3712,14 +3748,14 @@ oBrowser = function(name) {
                 };
                 break;
             case "wheel":
-                if(cScrollBar.enabled && cScrollBar.visible) {
+                if(filterScroll.enabled && filterScroll.visible) {
                     this.scrollbar.updateScrollbar();
                 };
 				g_tooltip.Deactivate();
                 break;
             case "leave":
 				//this.drag_clicked = false;
-                if(cScrollBar.enabled && cScrollBar.visible) {
+                if(filterScroll.enabled && filterScroll.visible) {
                     this.scrollbar && this.scrollbar.on_mouse(event, x, y);
                 };
 				if(properties.showToolTip && this.tooltip_activated) {
@@ -4551,6 +4587,8 @@ var PanelToggleButtons_height=0;
 function on_size(w, h) {
     window.DlgCode = 0x0004;
 
+    w = typeof w === "number" ? w : window.Width;
+    h = typeof h === "number" ? h : window.Height;
     ww = Math.max(w,50);
 
 	if(properties.showPanelToggleButtons && filters_panel_state.isActive())
@@ -4990,34 +5028,35 @@ function get_metrics() {
             break;
     };
 
-    cPlaylistManager.width = Math.floor(cPlaylistManager.default_width * g_zoom_percent / 100);
-    cPlaylistManager.topbarHeight = Math.floor(cPlaylistManager.default_topbarHeight * g_zoom_percent / 100);
-    cPlaylistManager.botbarHeight = Math.floor(cPlaylistManager.default_botbarHeight * g_zoom_percent / 100);
-    cPlaylistManager.rowHeight = Math.floor(cPlaylistManager.default_rowHeight * g_zoom_percent / 100);
-    cPlaylistManager.scrollbarWidth = Math.floor(cPlaylistManager.default_scrollbarWidth * g_zoom_percent / 100);
+    cPlaylistManager.width = filterPx(Math.floor(cPlaylistManager.default_width * g_zoom_percent / 100));
+    cPlaylistManager.topbarHeight = filterPx(Math.floor(cPlaylistManager.default_topbarHeight * g_zoom_percent / 100));
+    cPlaylistManager.botbarHeight = filterPx(Math.floor(cPlaylistManager.default_botbarHeight * g_zoom_percent / 100));
+    cPlaylistManager.rowHeight = filterPx(Math.floor(cPlaylistManager.default_rowHeight * g_zoom_percent / 100));
+    cPlaylistManager.scrollbarWidth = filterPx(Math.floor(cPlaylistManager.default_scrollbarWidth * g_zoom_percent / 100));
 
-    properties.thumbnailWidth = Math.floor(properties.thumbnailWidth * (g_zoom_percent / 100));
-    properties.lineHeightMin = Math.floor(properties.default_lineHeightMin * g_zoom_percent / 100) + g_fsize - 11;
+    // Keep the saved cover width logical; scale only where geometry consumes it.
+    properties.lineHeightMin = filterRowHeight(properties.default_lineHeightMin);
 
-    properties.botStampHeight = Math.floor(properties.default_botStampHeight * g_zoom_percent / 100);
-    properties.botGridHeight = Math.floor(properties.default_botGridHeight * g_zoom_percent / 100);
-    properties.botTextRowHeight = Math.floor(properties.default_botTextRowHeight * g_zoom_percent / 100); // panelMode 1 || 3
+    properties.botStampHeight = filterPx(Math.floor(properties.default_botStampHeight * g_zoom_percent / 100));
+    properties.botGridHeight = filterPx(Math.floor(properties.default_botGridHeight * g_zoom_percent / 100));
+    properties.botTextRowHeight = filterPx(Math.floor(properties.default_botTextRowHeight * g_zoom_percent / 100)); // panelMode 1 || 3
     properties.textLineHeight = Math.floor(properties.lineHeightMin*0.28 * g_zoom_percent / 100); // panelMode 0 || 2
     if(properties.MinNumberOfColumns<1) properties.MinNumberOfColumns=1;
 
     if(properties.showHeaderBar) {
         properties.headerBarHeight = Math.round(properties.defaultHeaderBarHeight * g_zoom_percent / 100);
         properties.headerBarHeight = Math.floor(properties.headerBarHeight / 2) != properties.headerBarHeight / 2 ? properties.headerBarHeight : properties.headerBarHeight - 1;
+        properties.headerBarHeight = filterPx(properties.headerBarHeight);
     } else {
         properties.headerBarHeight = 0;
     };
 	if(properties.displayMode==1 || properties.displayMode==3) properties.first_item_top_margin = 0;
-	else properties.first_item_top_margin = properties.first_item_top_margin_default;
-    cScrollBar.width = Math.floor(cScrollBar.defaultWidth * g_zoom_percent / 100);
-    cScrollBar.minCursorHeight = Math.round(cScrollBar.defaultMinCursorHeight * g_zoom_percent / 100);
+	else properties.first_item_top_margin = filterPx(properties.first_item_top_margin_default);
+    filterScroll.width = filterPx(Math.floor(filterScroll.defaultWidth * g_zoom_percent / 100));
+    filterScroll.minCursorHeight = filterZoom(filterScroll.defaultMinCursorHeight);
 
-    cFilterBox.w = Math.floor(cFilterBox.default_w * g_zoom_percent / 100);
-    cFilterBox.h = Math.round(cFilterBox.default_h * g_zoom_percent / 100);
+    cFilterBox.w = filterPx(Math.floor(cFilterBox.default_w * g_zoom_percent / 100));
+    cFilterBox.h = filterZoom(cFilterBox.default_h);
 
 	if(properties.displayMode!=3 && properties.displayMode!=1) properties.addedRows_end = properties.addedRows_end_default;
 	else properties.addedRows_end=0
@@ -5025,8 +5064,12 @@ function get_metrics() {
 	height_top_fix = (properties.showHeaderBar ? properties.headerBarHeight : 0);
 	height_top_fix += (properties.showTagSwitcherBar ? g_tagswitcherbar.default_height : 0);
 
+    ['normalWidth','hoverWidth','downWidth','activeWidth','marginTop','marginBottom'].forEach(function(key) { filterScroll[key] = filterPx(filterScrollBase[key]); });
+    g_tagswitcherbar.default_height = filterPx(40);
+    g_tagswitcherbar.margin_left = filterPx(6);
+    g_tagswitcherbar.margin_right = filterPx(2);
     if(brw) {
-        if(cScrollBar.enabled)  {
+        if(filterScroll.enabled)  {
             brw.setSize(0, height_top_fix, ww, wh - height_top_fix);
         } else {
             brw.setSize(0, height_top_fix, ww, wh - height_top_fix);
@@ -5065,8 +5108,8 @@ function get_images() {
 
 	images.filters_increase_icon = gdi.Image(theme_img_path + "\\icons\\"+theme_path+"filters_increase.png");
 	images.filters_increase_hover_icon = gdi.Image(theme_img_path + "\\icons\\"+theme_path+"filters_increase_hover.png");
-	images.filters_decrease_icon = gdi.Image(theme_img_path + "\\icons\\"+theme_path+"filters_decrease.png");
-	images.filters_decrease_hover_icon = gdi.Image(theme_img_path + "\\icons\\"+theme_path+"filters_decrease_hover.png");
+	images.filters_decrease_icon = filterImage(gdi.Image(theme_img_path + "\\icons\\"+theme_path+"filters_decrease.png"));
+	images.filters_decrease_hover_icon = filterImage(gdi.Image(theme_img_path + "\\icons\\"+theme_path+"filters_decrease_hover.png"));
 };
 
 
@@ -5153,9 +5196,9 @@ function on_key_up(vkey) {
 
         // scroll keys up and down RESET (step and timers)
         brw.keypressed = false;
-        cScrollBar.timerCounter = -1;
-        cScrollBar.timerID && clearTimeout(cScrollBar.timerID);
-        cScrollBar.timerID = false;
+        filterScroll.timerCounter = -1;
+        filterScroll.timerID && clearTimeout(filterScroll.timerID);
+        filterScroll.timerID = false;
         if(vkey == VK_SHIFT) {
             brw.SHIFT_start_id = null;
             brw.SHIFT_count = 0;
@@ -5237,27 +5280,27 @@ function on_key_down(vkey) {
                 window.RepaintRect(0, brw.tt_y - 2, brw.w, brw.tt_h + 4);
                 break;
             case VK_UP:
-                if(brw.rowsCount > 0 && !cScrollBar.timerID) {
+                if(brw.rowsCount > 0 && !filterScroll.timerID) {
 					on_mouse_wheel(1);
                     brw.keypressed = true;
                     reset_cover_timers();
                 };
                 break;
             case VK_DOWN:
-                if(brw.rowsCount > 0 && !cScrollBar.timerID) {
+                if(brw.rowsCount > 0 && !filterScroll.timerID) {
 					on_mouse_wheel(-1);
                     brw.keypressed = true;
                     reset_cover_timers();
                 };
                 break;
             case VK_PGUP:
-                if(brw.rowsCount > 0 && !brw.keypressed && !cScrollBar.timerID) {
+                if(brw.rowsCount > 0 && !brw.keypressed && !filterScroll.timerID) {
 					scroll -= brw.h-properties.rowHeight;
 					scroll = check_scroll(scroll)
                 };
                 break;
             case VK_PGDN:
-                if(brw.rowsCount > 0 && !brw.keypressed && !cScrollBar.timerID) {
+                if(brw.rowsCount > 0 && !brw.keypressed && !filterScroll.timerID) {
 					scroll += brw.h-properties.rowHeight;
 					scroll = check_scroll(scroll)
                 };
@@ -5301,8 +5344,8 @@ function on_key_down(vkey) {
 
                     };
                     if(vkey==66) { // CTRL+B
-                        cScrollBar.enabled = !cScrollBar.enabled;
-                        window.SetProperty("_DISPLAY: Show Scrollbar", cScrollBar.enabled);
+                        filterScroll.enabled = !filterScroll.enabled;
+                        window.SetProperty("_DISPLAY: Show Scrollbar", filterScroll.enabled);
                         get_metrics();
                         brw.repaint();
                     };
@@ -5689,7 +5732,7 @@ function g_sendResponse() {
 };
 
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { refreshFiltersScale(); return; }
     switch(name) {
 		case "setGlobalParameter":
 			setGlobalParameter(info[0],info[1]);
@@ -6089,15 +6132,15 @@ function toggleFilterState(new_filters_state, save_previous_state){
 }
 function setButtons(){
 	buttons = {
-		filtersToggle: new SimpleButton(18, 7, 35, 40, "filtersToggle", "Reduce Filters", function () {
+		filtersToggle: new SimpleButton(filterPx(18), filterPx(7), filterPx(35), filterPx(40), "filtersToggle", "Reduce Filters", function () {
 			if(properties.savedFilterState>0 && properties.savedFilterState < filters_panel_state.max_value && !properties.displayToggleBtns) toggleFilterState(properties.savedFilterState);
 			else toggleFilterState((!filters_panel_state.isActive())?1:filters_panel_state.value-1);
 		},false,images.filters_decrease_icon,images.filters_decrease_hover_icon,ButtonStates.normal,255),
 	}
 }
 function positionButtons(){
-	buttons.filtersToggle.x=ww-45;
-	buttons.filtersToggle.y=wh+PanelToggleButtons_height-30;
+	buttons.filtersToggle.x=ww-filterPx(45);
+	buttons.filtersToggle.y=wh+PanelToggleButtons_height-filterPx(30);
 	if(properties.displayToggleBtns || filters_panel_state.isMaximumValue()){
 		buttons.filtersToggle.changeState(ButtonStates.normal);
 	} else {
