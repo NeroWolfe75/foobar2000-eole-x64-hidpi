@@ -2523,35 +2523,33 @@ oHeaderBar = function(name) {
 		this.y=y;
 		this.w = ww;
 		this.h = brw.headerBarHeight-(properties.CoverGridNoText?0:this.white_space);
-		if(!this.hide_filters_bt) this.setHideButton();
+		this.setHideButton();
 	}
     this.setHideButton = function () {
-		this.hscr_btn_w = 18
-		var xpts_mtop = Math.ceil((this.h-9)/2);
-		var xpts_mright_next = Math.ceil((this.hscr_btn_w-5)/2);
+		this.hscr_btn_w = EoleScaling.scale(18)
+		var xpts_mtop = Math.ceil((this.h-EoleScaling.scale(9))/2);
+		var xpts_mright_next = Math.ceil((this.hscr_btn_w-EoleScaling.scale(5))/2);
 		this.h = Math.max(1,this.h);
 		this.hide_bt_off = gdi.CreateImage(this.hscr_btn_w, this.h);
 		gb = this.hide_bt_off.GetGraphics();
 			gb.FillSolidRect(this.hscr_btn_w-1, 0, 1, this.h, colors.sidesline);
-			var xpts1 = Array(1+xpts_mright_next,xpts_mtop, 5+xpts_mright_next,4+xpts_mtop, 1+xpts_mright_next,8+xpts_mtop, xpts_mright_next,7+xpts_mtop, 3+xpts_mright_next,4+xpts_mtop, xpts_mright_next,1+xpts_mtop);
-			var xpts2 = Array(1+xpts_mright_next,1+xpts_mtop, 4+xpts_mright_next,4+xpts_mtop, 1+xpts_mright_next,7+xpts_mtop, 4+xpts_mright_next,4+xpts_mtop);
+			var xpts1 = Array(EoleScaling.scale(1)+xpts_mright_next,xpts_mtop, EoleScaling.scale(5)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop, EoleScaling.scale(1)+xpts_mright_next,EoleScaling.scale(8)+xpts_mtop, xpts_mright_next,EoleScaling.scale(7)+xpts_mtop, EoleScaling.scale(3)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop, xpts_mright_next,EoleScaling.scale(1)+xpts_mtop);
+			var xpts2 = Array(EoleScaling.scale(1)+xpts_mright_next,EoleScaling.scale(1)+xpts_mtop, EoleScaling.scale(4)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop, EoleScaling.scale(1)+xpts_mright_next,EoleScaling.scale(7)+xpts_mtop, EoleScaling.scale(4)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop);
 			gb.FillPolygon((properties.darklayout?colors.normal_txt:colors.faded_txt), 0, xpts1);
 			gb.FillPolygon(colors.faded_txt, 0, xpts2);
 		this.hide_bt_off.ReleaseGraphics(gb);
 		this.hide_bt_ov = gdi.CreateImage(this.hscr_btn_w, this.h);
 		gb = this.hide_bt_ov.GetGraphics();
 			gb.FillSolidRect(this.hscr_btn_w-1, 0, 1, this.h, colors.sidesline);
-			var xpts1 = Array(1+xpts_mright_next,xpts_mtop, 5+xpts_mright_next,4+xpts_mtop, 1+xpts_mright_next,8+xpts_mtop, xpts_mright_next,7+xpts_mtop, 3+xpts_mright_next,4+xpts_mtop, xpts_mright_next,1+xpts_mtop);
-			var xpts2 = Array(1+xpts_mright_next,1+xpts_mtop, 4+xpts_mright_next,4+xpts_mtop, 1+xpts_mright_next,7+xpts_mtop, 4+xpts_mright_next,4+xpts_mtop);
+			var xpts1 = Array(EoleScaling.scale(1)+xpts_mright_next,xpts_mtop, EoleScaling.scale(5)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop, EoleScaling.scale(1)+xpts_mright_next,EoleScaling.scale(8)+xpts_mtop, xpts_mright_next,EoleScaling.scale(7)+xpts_mtop, EoleScaling.scale(3)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop, xpts_mright_next,EoleScaling.scale(1)+xpts_mtop);
+			var xpts2 = Array(EoleScaling.scale(1)+xpts_mright_next,EoleScaling.scale(1)+xpts_mtop, EoleScaling.scale(4)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop, EoleScaling.scale(1)+xpts_mright_next,EoleScaling.scale(7)+xpts_mtop, EoleScaling.scale(4)+xpts_mright_next,EoleScaling.scale(4)+xpts_mtop);
 			gb.FillPolygon(colors.normal_txt, 0, xpts1);
 			gb.FillPolygon(colors.normal_txt, 0, xpts2);
 		this.hide_bt_ov.ReleaseGraphics(gb);
 		if(typeof(this.hide_filters_bt) == "undefined") {
 			this.hide_filters_bt = new button(this.hide_bt_off, this.hide_bt_ov, this.hide_bt_ov,"hide_filters", "Show left menu");
 		} else {
-			this.hide_filters_bt.img[0] = this.hide_bt_off;
-			this.hide_filters_bt.img[1] = this.hide_bt_ov;
-			this.hide_filters_bt.img[2] = this.hide_bt_ov;
+			this.hide_filters_bt.update(this.hide_bt_off, this.hide_bt_ov, this.hide_bt_ov);
 		}
 	}
     this.setButtons = function () {
@@ -2714,8 +2712,8 @@ oHeaderBar = function(name) {
 			if(properties.displayToggleBtns){
 				this.hide_filters_bt.hide = false;
 				this.hide_filters_bt.draw(gr, this.x, this.y, 255);
-				this.btn_left_margin = 30;
-				this.FullLibraryButton.draw(gr,this.MarginLeft+4,this.padding_top-2,255);
+				this.btn_left_margin = 30 + EoleScaling.scale(18) - 18;
+				this.FullLibraryButton.draw(gr,this.MarginLeft+4+EoleScaling.scale(18)-18,this.padding_top-2,255);
 			}
 			else {
 				this.btn_left_margin = 24;
@@ -2725,7 +2723,7 @@ oHeaderBar = function(name) {
 			if(properties.displayToggleBtns){
 				this.hide_filters_bt.hide = false;
 				this.hide_filters_bt.draw(gr, this.x, this.y, 255);
-				this.btn_left_margin = 10;
+				this.btn_left_margin = 10 + EoleScaling.scale(18) - 18;
 			} else this.btn_left_margin = 4;
 		} else {
 			this.FullLibraryButton.hide = true;
@@ -7554,7 +7552,7 @@ function on_drag_over(action, x, y, mask) {
     g_cursor.y = y;
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { g_headerbar.setHideButton(); window.Repaint(); return; }
     switch(name) {
 		case "setGlobalParameter":
 			setGlobalParameter(info[0],info[1]);
