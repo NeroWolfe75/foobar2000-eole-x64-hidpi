@@ -1,3 +1,39 @@
+// Panel-local logical geometry; fonts and mouse coordinates are already physical.
+function browserPx(value) { return EoleScaling.scale(value); }
+function browserImage(image) { return EoleScaling.getFactor() === 1 ? image : image.Resize(Math.max(1, browserPx(image.Width)), Math.max(1, browserPx(image.Height)), 2); }
+var browserScrollBase = Object.assign({}, cScrollBar);
+var browserScroll = Object.assign({}, cScrollBar);
+function browserGrid(width, logicalCover, logicalMargin, dense, fontSize) {
+    var w = Math.max(1, width), size = Math.max(1, browserPx(logicalCover));
+    var columns, margin, cell, row;
+    if (dense) {
+        columns = Math.max(1, Math.ceil(w / size));
+        size = Math.max(1, size - Math.round((columns * size - w) / columns));
+        margin = 0; cell = row = size;
+    } else {
+        margin = Math.min(browserPx(logicalMargin), Math.max(0, Math.floor((w - 1) / 2)));
+        size = Math.min(size, Math.max(1, w - 2 * margin));
+        columns = Math.max(1, Math.floor((w - 2 * margin) / size));
+        while (columns > 1 && w - columns * size < margin * (columns + 1)) columns--;
+        margin = Math.round((w - size * columns) / (columns + 1));
+        cell = size + margin; margin = Math.round(margin / 2);
+        row = fontSize * 2 + size + browserPx(30);
+    }
+    return {coverRealWith:size,totalColumns:columns,marginLR:margin,thumbnailWidth:cell,rowHeight:row};
+}
+function refreshBrowserScale() {
+    var anchor = scroll_ / Math.max(1, brw.rowHeight) * brw.totalColumns;
+    brw.on_init(); brw.showheaderbar();
+    g_headerbar.setButtons();
+    g_filterbox.getImages();
+    brw.refresh_thumbnails(); brw.refresh_shadows();
+    first_on_size = true;
+    on_size(window.Width, window.Height);
+    scroll = scroll_ = g_scrollbar.check_scroll(anchor / Math.max(1, brw.totalColumns) * brw.rowHeight);
+    g_scrollbar.setCursor(brw.totalRowsVis * brw.rowHeight, brw.rowHeight * brw.rowsCount, scroll);
+    g_scrollbar.setCursorButton();
+    window.Repaint();
+}
 var found=false;
 var imgFolderPath = theme_img_path + "\\graphic_browser\\";
 var doubleClick=false;
@@ -412,6 +448,7 @@ oFilterBox = function() {
 		icon_theme_subfolder = properties.darklayout ? "\\white" : "";
 
 		this.images.search_icon = gdi.Image(theme_img_path + "\\icons"+icon_theme_subfolder+"\\search_icon.png");
+		this.images.search_icon = browserImage(this.images.search_icon);
 		this.search_bt = new button(this.images.search_icon, this.images.search_icon, this.images.search_icon,"search_bt", "Filter groups"+(properties.filterBox_filter_tracks?" & tracks":''));
 
 		this.images.resetIcon_off = gdi.CreateImage(w, w);
@@ -421,6 +458,7 @@ oFilterBox = function() {
 		gb.DrawLine(5, w-5, w-5, 5, 1.0, colors.normal_txt);
 		gb.SetSmoothingMode(0);
 		this.images.resetIcon_off.ReleaseGraphics(gb);
+        this.images.resetIcon_off = browserImage(this.images.resetIcon_off);
 
 		this.images.resetIcon_ov = gdi.CreateImage(w, w);
 		gb = this.images.resetIcon_ov.GetGraphics();
@@ -429,6 +467,7 @@ oFilterBox = function() {
 		gb.DrawLine(4, w-4, w-4, 4, 1.0, colors.normal_txt);
 		gb.SetSmoothingMode(0);
 		this.images.resetIcon_ov.ReleaseGraphics(gb);
+        this.images.resetIcon_ov = browserImage(this.images.resetIcon_ov);
 
 		this.images.resetIcon_dn = gdi.CreateImage(w, w);
 		gb = this.images.resetIcon_dn.GetGraphics();
@@ -437,6 +476,7 @@ oFilterBox = function() {
 		gb.DrawLine(4, w-4, w-4, 4, 1.0, colors.reseticon_down);
 		gb.SetSmoothingMode(0);
 		this.images.resetIcon_dn.ReleaseGraphics(gb);
+        this.images.resetIcon_dn = browserImage(this.images.resetIcon_dn);
 
 		if(typeof(this.reset_bt) == "undefined") {
 			this.reset_bt = new button(this.images.resetIcon_off, this.images.resetIcon_ov, this.images.resetIcon_dn,"reset_bt", "Reset filter");
@@ -444,6 +484,7 @@ oFilterBox = function() {
 			this.reset_bt.img[0] = this.images.resetIcon_off;
 			this.reset_bt.img[1] = this.images.resetIcon_ov;
 			this.reset_bt.img[2] = this.images.resetIcon_dn;
+            this.reset_bt.update(this.images.resetIcon_off, this.images.resetIcon_ov, this.images.resetIcon_dn);
 		}
 	};
 
@@ -493,10 +534,11 @@ oFilterBox = function() {
 	};
 
 	this.setSize = (w, h, font_size) => {
-		this.w = w;
+		this.paddingLeft = browserPx(30); this.paddingTop = browserPx(2); this.paddingBottom = browserPx(2);
+        this.w = Math.max(1,w);
 		this.h = h;
 		this.inputbox.paddingVertical = cFilterBox.paddingInboxCursor;
-		this.inputbox.setSize(w-this.paddingLeft, h-this.paddingTop-this.paddingBottom, font_size);
+		this.inputbox.setSize(Math.max(1,w-this.paddingLeft), Math.max(1,h-this.paddingTop-this.paddingBottom), font_size);
 	};
 
 	this.on_mouse = (event, x, y, delta) => {
@@ -1338,9 +1380,9 @@ oShowList = function(parentPanelName) {
     this.MarginLeft = 8;
     this.MarginRightStandard = 42;
     this.MarginRightFromCover = 10;
-    this.CoverSize = properties.showlistCoverMaxSize;
+    this.CoverSize = browserPx(properties.showlistCoverMaxSize);
 	this.coverRealSize = this.CoverSize;
-	this.marginCover = properties.showlistCoverMargin;
+	this.marginCover = browserPx(properties.showlistCoverMargin);
 	this.cover_shadow = null;
     this.columns = [];
     this.rows_ = [];
@@ -2159,7 +2201,7 @@ oShowList = function(parentPanelName) {
 			this.heightMin = properties.showlistheightMin;
 		}
 
-		this.CoverSize = properties.showlistCoverMaxSize;
+		this.CoverSize = browserPx(properties.showlistCoverMaxSize);
 		var totalColsVisMax_old = this.totalColsVisMax;
 		this.totalColsVisMax=1;
 		var decrement_count = 1;
@@ -2505,12 +2547,12 @@ oHeaderBar = function(name) {
 	this.mainTxt="";
 	this.timeTxt="";
 	this.itemsTxt="";
-	this.rightpadding=140;
-	this.MarginLeft=23;
-	this.MarginRight=28;
-	this.padding_top = 9;
-	this.btn_left_margin = 25;
-	this.white_space = 4;
+	this.rightpadding = browserPx(140);
+	this.MarginLeft = browserPx(23);
+	this.MarginRight = browserPx(28);
+	this.padding_top = browserPx(9);
+	this.btn_left_margin = browserPx(25);
+	this.white_space = browserPx(4);
 	this.RightTextLength = 0;
 	this.mainTxtLength = 0;
 	this.mainTxtX = 0;
@@ -2519,6 +2561,8 @@ oHeaderBar = function(name) {
 	this.h = 0;
 	this.tooltipActivated = false;
 	this.setSize = function(x, y, w, h) {
+		this.MarginLeft = browserPx(23); this.MarginRight = browserPx(28); this.padding_top = browserPx(9); this.white_space = browserPx(4);
+        if (this.SettingsButton) this.SettingsButton.y = this.padding_top - 1;
 		this.x=x;
 		this.y=y;
 		this.w = ww;
@@ -2563,6 +2607,7 @@ oHeaderBar = function(name) {
 			gb.SetSmoothingMode(0);
 			gb.FillSolidRect(7,12,10,1,colors.normal_txt);
 		this.full_library_off.ReleaseGraphics(gb);
+        this.full_library_off = browserImage(this.full_library_off);
 
 		this.full_library_hover = gdi.CreateImage(23, 23);
 		gb = this.full_library_hover.GetGraphics();
@@ -2573,6 +2618,7 @@ oHeaderBar = function(name) {
 			gb.SetSmoothingMode(0);
 			gb.FillSolidRect(7,12,10,1,colors.normal_txt);
 		this.full_library_hover.ReleaseGraphics(gb);
+        this.full_library_hover = browserImage(this.full_library_hover);
 
 		if(typeof(this.FullLibraryButton) == "undefined") {
 			this.FullLibraryButton = new button(this.full_library_off, this.full_library_hover, this.full_library_off,"fulllibrary","Show whole library");
@@ -2589,6 +2635,7 @@ oHeaderBar = function(name) {
 			var rect_y = 7;
 			gb.DrawRect(rect_x, rect_y, 10, 10, 1.0, colors.faded_txt);
 		this.grid_mode_off.ReleaseGraphics(gb);
+        this.grid_mode_off = browserImage(this.grid_mode_off);
 
 		this.grid_mode_off_hover = gdi.CreateImage(23, 23);
 		gb = this.grid_mode_off_hover.GetGraphics();
@@ -2599,12 +2646,14 @@ oHeaderBar = function(name) {
 			var rect_y = 7;
 			gb.DrawRect(rect_x, rect_y, 10, 10, 1.0, colors.normal_txt);
 		this.grid_mode_off_hover.ReleaseGraphics(gb);
+        this.grid_mode_off_hover = browserImage(this.grid_mode_off_hover);
 
 		this.grid_mode_off_circle = gdi.CreateImage(23, 23);
 		gb = this.grid_mode_off_circle.GetGraphics();
 			gb.SetSmoothingMode(2);
 			gb.DrawEllipse(6,6,11,11,1.0, colors.faded_txt);
 		this.grid_mode_off_circle.ReleaseGraphics(gb);
+        this.grid_mode_off_circle = browserImage(this.grid_mode_off_circle);
 
 		this.grid_mode_off_circle_hover = gdi.CreateImage(23, 23);
 		gb = this.grid_mode_off_circle_hover.GetGraphics();
@@ -2612,6 +2661,7 @@ oHeaderBar = function(name) {
 			gb.FillEllipse(0,0,23,23,colors.headerbar_settings_bghv);
 			gb.DrawEllipse(6,6,11,11,1.0, colors.normal_txt);
 		this.grid_mode_off_circle_hover.ReleaseGraphics(gb);
+        this.grid_mode_off_circle_hover = browserImage(this.grid_mode_off_circle_hover);
 
 		this.grid_mode_on = gdi.CreateImage(23, 23);
 		gb = this.grid_mode_on.GetGraphics();
@@ -2623,6 +2673,7 @@ oHeaderBar = function(name) {
 			gb.DrawRect(rect_x+7, rect_y, 3, 3, 1.0, colors.faded_txt);
 			gb.DrawRect(rect_x+7, rect_y+7, 3, 3, 1.0, colors.faded_txt);
 		this.grid_mode_on.ReleaseGraphics(gb);
+        this.grid_mode_on = browserImage(this.grid_mode_on);
 
 		this.grid_mode_on_hover = gdi.CreateImage(23, 23);
 		gb = this.grid_mode_on_hover.GetGraphics();
@@ -2636,6 +2687,7 @@ oHeaderBar = function(name) {
 			gb.DrawRect(rect_x+7, rect_y, 3, 3, 1.0, colors.normal_txt);
 			gb.DrawRect(rect_x+7, rect_y+7, 3, 3, 1.0, colors.normal_txt);
 		this.grid_mode_on_hover.ReleaseGraphics(gb);
+        this.grid_mode_on_hover = browserImage(this.grid_mode_on_hover);
 
 		if(typeof(this.GridModeButton) == "undefined") {
 			if(properties.CoverGridNoText)
@@ -2671,6 +2723,7 @@ oHeaderBar = function(name) {
 			gb.FillSolidRect(11,11,2,2,colors.faded_txt);
 			gb.FillSolidRect(11,16,2,2,colors.faded_txt);
 		this.settings_off.ReleaseGraphics(gb);
+        this.settings_off = browserImage(this.settings_off);
 
 		this.settings_hover = gdi.CreateImage(23, 23);
 		gb = this.settings_hover.GetGraphics();
@@ -2685,6 +2738,7 @@ oHeaderBar = function(name) {
 			gb.FillSolidRect(11,11,2,2,colors.normal_txt);
 			gb.FillSolidRect(11,16,2,2,colors.normal_txt);
 		this.settings_hover.ReleaseGraphics(gb);
+        this.settings_hover = browserImage(this.settings_hover);
 
 		if(typeof(this.SettingsButton) == "undefined") {
 			this.SettingsButton = new button(this.settings_off, this.settings_hover, this.settings_off,"settings_bt","Settings...");
@@ -2694,7 +2748,8 @@ oHeaderBar = function(name) {
 			this.SettingsButton.img[2] = this.settings_off;
 		}
 
-		this.SettingsButton.y = this.padding_top-1;
+		[this.FullLibraryButton, this.GridModeButton, this.SettingsButton].forEach(function(bt) { bt.update(bt.img[0], bt.img[1], bt.img[2]); });
+        this.SettingsButton.y = this.padding_top-1;
     }
 	this.setButtons();
     this.onColorsChanged = function () {
@@ -2712,45 +2767,45 @@ oHeaderBar = function(name) {
 			if(properties.displayToggleBtns){
 				this.hide_filters_bt.hide = false;
 				this.hide_filters_bt.draw(gr, this.x, this.y, 255);
-				this.btn_left_margin = 30 + EoleScaling.scale(18) - 18;
-				this.FullLibraryButton.draw(gr,this.MarginLeft+4+EoleScaling.scale(18)-18,this.padding_top-2,255);
+				this.btn_left_margin = browserPx(30);
+				this.FullLibraryButton.draw(gr,this.MarginLeft+browserPx(4),this.padding_top-2,255);
 			}
 			else {
-				this.btn_left_margin = 24;
+				this.btn_left_margin = browserPx(24);
 				this.FullLibraryButton.draw(gr,this.MarginLeft-3,this.padding_top-2,255);
 			}
 		} else if(!libraryfilter_state.isActive()) {
 			if(properties.displayToggleBtns){
 				this.hide_filters_bt.hide = false;
 				this.hide_filters_bt.draw(gr, this.x, this.y, 255);
-				this.btn_left_margin = 10 + EoleScaling.scale(18) - 18;
-			} else this.btn_left_margin = 4;
+				this.btn_left_margin = browserPx(10);
+			} else this.btn_left_margin = browserPx(4);
 		} else {
 			this.FullLibraryButton.hide = true;
 			this.hide_filters_bt.hide = true;
-			this.btn_left_margin = 4;
+			this.btn_left_margin = browserPx(4);
 		}
 
-		this.rightpadding=105;
+		this.rightpadding=browserPx(105);
 
-		this.SettingsButton.x = ww-47;
+		this.SettingsButton.x = ww-browserPx(47);
 		this.SettingsButton.draw(gr,this.SettingsButton.x,this.SettingsButton.y,255);
 
 		if(properties.showGridModeButton){
-			this.GridModeButton.draw(gr,this.SettingsButton.x-this.SettingsButton.w-16,this.SettingsButton.y-1,255);
-			var gridmode_width = this.SettingsButton.w+15;
+			this.GridModeButton.draw(gr,this.SettingsButton.x-this.SettingsButton.w-browserPx(16),this.SettingsButton.y-1,255);
+			var gridmode_width = this.SettingsButton.w+browserPx(15);
 		} else var gridmode_width = 0;
 
 		if(properties.showCoverResizer) {
 			brw.drawResizeButton(gr,ww-this.rightpadding-5-this.MarginRight-gridmode_width,Math.round((this.h-brw.resize_bt.img[0].Height)/2));
-			this.resize_bt_w = brw.resize_bt.w+34;
+			this.resize_bt_w = brw.resize_bt.w+browserPx(34);
 		} else this.resize_bt_w = 0;
 
 		this.mainTxtX = this.MarginLeft+this.btn_left_margin;
 
 		if(this.RightTextLength<0) {
 			this.RightTextLength = gr.CalcTextWidth(this.itemsTxt+this.timeTxt,g_font.italicmin2);
-			if(brw.showFilterBox) g_filterbox.setSize(ww-this.resize_bt_w-this.rightpadding-this.RightTextLength-this.MarginRight-this.mainTxtX+20, cFilterBox.h, g_fsize+2);
+			if(brw.showFilterBox) g_filterbox.setSize(ww-this.resize_bt_w-this.rightpadding-this.RightTextLength-this.MarginRight-this.mainTxtX+browserPx(20), cFilterBox.h, g_fsize+2);
 		}
 
 		if(!brw.showFilterBox) {
@@ -2763,9 +2818,9 @@ oHeaderBar = function(name) {
 			gr.GdiDrawText(this.mainTxt, g_font.italicplus2, colors.normal_txt, this.mainTxtX, 1, this.mainTxtSpace, this.h-2, DT_VCENTER | DT_END_ELLIPSIS | DT_CALCRECT | DT_NOPREFIX);
 		}
 		if(covers_loading_progress<101 && properties.show_covers_progress)
-			gr.GdiDrawText("Cover loading progress: "+covers_loading_progress+"%", g_font.italicmin1, colors.faded_txt, this.mainTxtX, 0, ww+60-this.resize_bt_w-this.rightpadding-this.MarginRight-this.mainTxtX-gridmode_width, this.h, DT_VCENTER | DT_RIGHT | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+			gr.GdiDrawText("Cover loading progress: "+covers_loading_progress+"%", g_font.italicmin1, colors.faded_txt, this.mainTxtX, 0, ww+browserPx(60)-this.resize_bt_w-this.rightpadding-this.MarginRight-this.mainTxtX-gridmode_width, this.h, DT_VCENTER | DT_RIGHT | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
 		else
-			gr.GdiDrawText(this.timeTxt+this.itemsTxt, g_font.italicmin1, colors.faded_txt, this.mainTxtX, 0, ww+60-this.resize_bt_w-this.rightpadding-this.MarginRight-this.mainTxtX-gridmode_width, this.h, DT_VCENTER | DT_RIGHT | DT_END_ELLIPSIS | DT_CALCRECT | DT_NOPREFIX);
+			gr.GdiDrawText(this.timeTxt+this.itemsTxt, g_font.italicmin1, colors.faded_txt, this.mainTxtX, 0, ww+browserPx(60)-this.resize_bt_w-this.rightpadding-this.MarginRight-this.mainTxtX-gridmode_width, this.h, DT_VCENTER | DT_RIGHT | DT_END_ELLIPSIS | DT_CALCRECT | DT_NOPREFIX);
 	}
 	this.isHover_Settings = function(x,y){
 		if(x>this.MarginLeft-7 && x<this.MarginLeft+23 && y>this.padding_top && y<this.padding_top+23) return true;
@@ -3890,11 +3945,11 @@ oScrollbar = function(parentObjectName) {
         // draw background and buttons up & down
 
         // draw up & down buttons
-		//this.buttons[cScrollBar.ButtonType.up].draw(gr, this.x, this.y, 255);
-		//this.buttons[cScrollBar.ButtonType.down].draw(gr, this.x, this.y + this.h - this.w, 255);
+		//this.buttons[browserScroll.ButtonType.up].draw(gr, this.x, this.y, 255);
+		//this.buttons[browserScroll.ButtonType.down].draw(gr, this.x, this.y + this.h - this.w, 255);
 
         // draw cursor
-        this.buttons[cScrollBar.ButtonType.cursor].draw(gr, this.x, this.cursorPos, 255);
+        this.buttons[browserScroll.ButtonType.cursor].draw(gr, this.x, this.cursorPos, 255);
     }
 	this.get_h_tot = function(){
 		if(g_showlist.idx>-1) {
@@ -3943,7 +3998,7 @@ oScrollbar = function(parentObjectName) {
 			// calc cursor height
 			prevCursorHeight = this.cursorHeight
 			this.cursorHeight = Math.round((h_vis / h_tot) * this.area_h);
-			if(this.cursorHeight < cScrollBar.minHeight) this.cursorHeight = cScrollBar.minHeight;
+			this.cursorHeight = Math.max(1, Math.min(this.area_h, Math.max(this.cursorHeight, browserScroll.minHeight)));
 			// cursor pos
 			var ratio = offset / (h_tot - h_vis);
 			this.cursorPos = this.area_y + Math.round((this.area_h - this.cursorHeight) * ratio);
@@ -3982,26 +4037,26 @@ oScrollbar = function(parentObjectName) {
         // normal cursor Image
         this.cursorImage_normal = gdi.CreateImage(this.cursorWidth, this.cursorHeight+2);
         var gb = this.cursorImage_normal.GetGraphics();
-			gb.FillSolidRect(this.cursorWidth-this.cursorWidthNormal-1, cScrollBar.marginTop-1, this.cursorWidthNormal, this.cursorHeight-cScrollBar.marginTop-cScrollBar.marginBottom+3, colors.scrollbar_cursor_outline);
-			gb.FillSolidRect(this.cursorWidth-this.cursorWidthNormal, cScrollBar.marginTop, this.cursorWidthNormal-2, this.cursorHeight-cScrollBar.marginTop-cScrollBar.marginBottom+1, colors.scrollbar_normal_cursor);
+			gb.FillSolidRect(this.cursorWidth-this.cursorWidthNormal-1, browserScroll.marginTop-1, this.cursorWidthNormal, this.cursorHeight-browserScroll.marginTop-browserScroll.marginBottom+3, colors.scrollbar_cursor_outline);
+			gb.FillSolidRect(this.cursorWidth-this.cursorWidthNormal, browserScroll.marginTop, this.cursorWidthNormal-2, this.cursorHeight-browserScroll.marginTop-browserScroll.marginBottom+1, colors.scrollbar_normal_cursor);
         this.cursorImage_normal.ReleaseGraphics(gb);
 
         // hover cursor Image
         this.cursorImage_hover = gdi.CreateImage(this.cursorWidth, this.cursorHeight+2);
         gb = this.cursorImage_hover.GetGraphics();
-			gb.FillSolidRect(this.cursorWidth-cScrollBar.hoverWidth-1,0, cScrollBar.hoverWidth+2,this.cursorHeight+2,colors.scrollbar_cursor_outline);
-			gb.FillSolidRect(this.cursorWidth-cScrollBar.hoverWidth,1, cScrollBar.hoverWidth,this.cursorHeight,colors.scrollbar_hover_cursor);
+			gb.FillSolidRect(this.cursorWidth-browserScroll.hoverWidth-1,0, browserScroll.hoverWidth+2,this.cursorHeight+2,colors.scrollbar_cursor_outline);
+			gb.FillSolidRect(this.cursorWidth-browserScroll.hoverWidth,1, browserScroll.hoverWidth,this.cursorHeight,colors.scrollbar_hover_cursor);
         this.cursorImage_hover.ReleaseGraphics(gb);
 
         // down cursor Image
         this.cursorImage_down = gdi.CreateImage(this.cursorWidth, this.cursorHeight+2);
         gb = this.cursorImage_down.GetGraphics();
-			gb.FillSolidRect(this.cursorWidth-cScrollBar.downWidth-1,0, cScrollBar.downWidth+2,this.cursorHeight+2,colors.scrollbar_cursor_outline);
-			gb.FillSolidRect(this.cursorWidth-cScrollBar.downWidth,1, cScrollBar.downWidth,this.cursorHeight,colors.scrollbar_down_cursor);
+			gb.FillSolidRect(this.cursorWidth-browserScroll.downWidth-1,0, browserScroll.downWidth+2,this.cursorHeight+2,colors.scrollbar_cursor_outline);
+			gb.FillSolidRect(this.cursorWidth-browserScroll.downWidth,1, browserScroll.downWidth,this.cursorHeight,colors.scrollbar_down_cursor);
         this.cursorImage_down.ReleaseGraphics(gb);
 
         // create/refresh cursor Button in buttons array
-        this.buttons[cScrollBar.ButtonType.cursor] = new button(this.cursorImage_normal, this.cursorImage_hover, this.cursorImage_down,"scrollbarcursor");
+        this.buttons[browserScroll.ButtonType.cursor] = new button(this.cursorImage_normal, this.cursorImage_hover, this.cursorImage_down,"scrollbarcursor");
     }
 
     this.setButtons = function() {
@@ -4073,14 +4128,14 @@ oScrollbar = function(parentObjectName) {
 
         for(i = 1; i < this.buttons.length; i++) {
             switch(i) {
-            case cScrollBar.ButtonType.cursor:
-                this.buttons[cScrollBar.ButtonType.cursor] = new button(this.cursorImage_normal, this.cursorImage_hover, this.cursorImage_down,"scrollbarcursor");
+            case browserScroll.ButtonType.cursor:
+                this.buttons[browserScroll.ButtonType.cursor] = new button(this.cursorImage_normal, this.cursorImage_hover, this.cursorImage_down,"scrollbarcursor");
                 break;
-            case cScrollBar.ButtonType.up:
-                this.buttons[cScrollBar.ButtonType.up] = new button(this.upImage_normal, this.upImage_hover, this.upImage_down,"scrollbarup");
+            case browserScroll.ButtonType.up:
+                this.buttons[browserScroll.ButtonType.up] = new button(this.upImage_normal, this.upImage_hover, this.upImage_down,"scrollbarup");
                 break;
-            case cScrollBar.ButtonType.down:
-                this.buttons[cScrollBar.ButtonType.down] = new button(this.downImage_normal, this.downImage_hover, this.downImage_down,"scrollbardown");
+            case browserScroll.ButtonType.down:
+                this.buttons[browserScroll.ButtonType.down] = new button(this.downImage_normal, this.downImage_hover, this.downImage_down,"scrollbardown");
                 break;
             };
         };
@@ -4089,7 +4144,7 @@ oScrollbar = function(parentObjectName) {
     this.setSize = function(x, y, whover, h, wnormal) {
 		this.x = x;
 		this.y = y + (brw.headerBarHeight-(properties.CoverGridNoText?0:g_headerbar.white_space));
-		this.w = cScrollBar.activeWidth;
+		this.w = browserScroll.activeWidth;
 		this.wnormal = wnormal;
 		this.h = h - (brw.headerBarHeight-(properties.CoverGridNoText?0:g_headerbar.white_space));
 		// scrollbar area for the cursor (<=> scrollbar height minus up & down buttons height)
@@ -4282,9 +4337,9 @@ oBrowser = function(name) {
 	this.searched_track_rawpath = "";
 	this.repaint_rect = false;
 	if(properties.showheaderbar)
-		this.headerBarHeight = (properties.CoverGridNoText?39:43);
+		this.headerBarHeight = browserPx(properties.CoverGridNoText?39:43);
 	else
-		this.headerBarHeight = (properties.CoverGridNoText?0:4);
+		this.headerBarHeight = browserPx(properties.CoverGridNoText?0:4);
 
    timers.firstPopulate = setTimeout(function(){
 		if(!brw.finishLoading && brw.firstInitialisation) eval(name+".populate(13)");
@@ -4327,9 +4382,9 @@ oBrowser = function(name) {
 	}
 	this.showheaderbar = function(){
 		if(properties.showheaderbar)
-			this.headerBarHeight = (properties.CoverGridNoText?39:43);
+			this.headerBarHeight = browserPx(properties.CoverGridNoText?39:43);
 		else
-			this.headerBarHeight = (properties.CoverGridNoText?0:4);
+			this.headerBarHeight = browserPx(properties.CoverGridNoText?0:4);
 		if(properties.showheaderbar){
 			g_headerbar.setDisplayedInfo();
 			g_headerbar.setSize(0,0,this.w,this.headerBarHeight);
@@ -4389,7 +4444,7 @@ oBrowser = function(name) {
 			// set margins betweens album stamps
 			this.marginTop = 0;
 			this.marginBot = 2;
-			this.CoverMarginTop = 15;
+			this.CoverMarginTop = browserPx(15);
 		}
 	}
 	this.on_init();
@@ -4405,22 +4460,9 @@ oBrowser = function(name) {
 		this.setSizeFirstCall = true;
 
         // Adjust Column
-		this.coverRealWith = properties.thumbnailWidth;
+        var geometry = browserGrid(this.w, properties.thumbnailWidth, properties.marginLR, properties.CoverGridNoText, g_fsize);
+        Object.keys(geometry).forEach(function(key) { this[key] = geometry[key]; }, this);
 
-		if (properties.CoverGridNoText) {
-			this.totalColumns = Math.ceil(this.w / this.coverRealWith);
-			this.marginLR = 0;
-			this.rowHeight = this.thumbnailWidth = this.coverRealWith -= Math.round(((this.totalColumns * this.coverRealWith) - this.w) / this.totalColumns);
-		} else {
-			this.marginLR = properties.marginLR;
-			this.totalColumns = Math.floor((this.w - 2 * this.marginLR) / this.coverRealWith);
-			while (this.w - this.totalColumns * this.coverRealWith < this.marginLR * (this.totalColumns + 1)) this.totalColumns--
-			this.marginLR = Math.round((this.w - this.coverRealWith * this.totalColumns) / (this.totalColumns + 1));
-			this.thumbnailWidth = this.coverRealWith + this.marginLR;
-			this.marginLR = Math.round(this.marginLR / 2);
-			this.rowHeight = g_fsize*2 + this.coverRealWith + cover.marginBottom;
-		}
-		
 		this.coverHalfWidth = Math.round(this.coverRealWith / 2);
 
 		if(properties.showheaderbar) {
@@ -4443,7 +4485,7 @@ oBrowser = function(name) {
 		this.get_metrics_called = true;
 	   	this.firstRowHeight = gr.CalcTextHeight("Wcgregor", g_font.plus2);
 	   	this.secondRowHeight = gr.CalcTextHeight("Wcgregor", g_font.italic);
-		this.setResizeButton(65,14);
+		this.setResizeButton(browserPx(65),browserPx(14));
 	}
 
     this.get_albums = function(start, str_comp){
@@ -5669,7 +5711,7 @@ oBrowser = function(name) {
 
     this.setResizeButton = function (w,h) {
         var gb;
-		this.thumbnailWidthMax = Math.min(((this.w - this.x - this.marginLR)/2),globalProperties.thumbnailWidthMax);
+		this.thumbnailWidthMax = Math.min(((this.w - this.x - this.marginLR)/2/EoleScaling.getFactor()),globalProperties.thumbnailWidthMax);
         this.ResizeButton_off = gdi.CreateImage(w, h);
         gb = this.ResizeButton_off.GetGraphics();
 			gb.FillSolidRect(0,Math.round(h/2)-1, w, 1, colors.faded_txt);
@@ -5700,7 +5742,7 @@ oBrowser = function(name) {
 	}
 	this.moveResizeBtn = function (x,y){
 		var new_value = Math.max(x-this.resize_bt.x,0)/(this.resize_bt.w);
-		this.thumbnailWidthMax = Math.min(((ww - this.x - this.marginLR)/2),globalProperties.thumbnailWidthMax);
+		this.thumbnailWidthMax = Math.min(((ww - this.x - this.marginLR)/2/EoleScaling.getFactor()),globalProperties.thumbnailWidthMax);
 		properties.thumbnailWidth = Math.round((this.thumbnailWidthMax-properties.thumbnailWidthMin)*(new_value)+properties.thumbnailWidthMin);
 		if(properties.thumbnailWidth>this.thumbnailWidthMax) properties.thumbnailWidth=this.thumbnailWidthMax;
 		else if(properties.thumbnailWidth<properties.thumbnailWidthMin) properties.thumbnailWidth=properties.thumbnailWidthMin;
@@ -5710,7 +5752,7 @@ oBrowser = function(name) {
 		this.refreshDates();
 		on_size(window.Width, window.Height);
 	}    
-    this.setResizeButton(65,14);	
+    this.setResizeButton(browserPx(65),browserPx(14));
 	this.stopFlashNowPlaying = function (){
 		cNowPlaying.flashEnable = false;
 		cNowPlaying.flashescounter = 0;
@@ -6178,8 +6220,12 @@ function toggleBlurWallpaper(wallpaper_blur_state){
 
 // ============================================= JScript Callbacks ===========================================================
 function on_size(w, h) {
-    ww = Math.max(w,globalProperties.fullMode_minwidth);
-    wh = Math.max(h,globalProperties.fullMode_minheight);
+    cFilterBox.h = browserPx(40); cFilterBox.paddingInboxCursor = browserPx(7);
+    w = typeof w === "number" ? w : window.Width;
+    h = typeof h === "number" ? h : window.Height;
+    ["normalWidth","activeWidth","hoverWidth","downWidth","minHeight"].forEach(function(key) { browserScroll[key] = browserPx(browserScrollBase[key]); });
+    ww = Math.max(1,w);
+    wh = Math.max(1,h);
 	if(window.IsVisible || first_on_size){
 		// set wallpaper
 		if(properties.showwallpaper){
@@ -6191,7 +6237,7 @@ function on_size(w, h) {
 		}
 		// set Size of browser
 		brw.setSize(0, brw.headerBarHeight, ww, wh-brw.headerBarHeight);
-		g_scrollbar.setSize(ww - cScrollBar.activeWidth, brw.y-brw.headerBarHeight, cScrollBar.activeWidth, wh - brw.y+brw.headerBarHeight, cScrollBar.normalWidth);
+		g_scrollbar.setSize(ww - browserScroll.activeWidth, brw.y-brw.headerBarHeight, browserScroll.activeWidth, wh - brw.y+brw.headerBarHeight, browserScroll.normalWidth);
 		if(g_showlist.idx > -1) {
 			scroll = Math.floor(g_showlist.idx / brw.totalColumns) * brw.rowHeight;
 			if(scroll > scroll_ && scroll - scroll_ > wh) {
@@ -6208,7 +6254,7 @@ function on_size(w, h) {
 	} else {
 		update_size = true;
 		/*brw.setSize(0, brw.headerBarHeight, ww, wh-brw.headerBarHeight);
-		g_scrollbar.setSize(ww - cScrollBar.activeWidth, brw.y-brw.headerBarHeight, cScrollBar.activeWidth, wh - brw.y+brw.headerBarHeight, cScrollBar.normalWidth);
+		g_scrollbar.setSize(ww - browserScroll.activeWidth, brw.y-brw.headerBarHeight, browserScroll.activeWidth, wh - brw.y+brw.headerBarHeight, browserScroll.normalWidth);
 		g_scrollbar.setCursor(brw.totalRowsVis*brw.rowHeight, brw.rowHeight*brw.rowsCount, scroll);
 		scroll = g_scrollbar.check_scroll(scroll);
 		set_update_function("on_size(window.Width, window.Height)");*/
@@ -7228,7 +7274,7 @@ function on_colours_changed() {
 	g_showlist.setImages();
 	g_filterbox.on_init();
 	g_headerbar.onColorsChanged();
-	brw.setResizeButton(65,14);
+	brw.setResizeButton(browserPx(65),browserPx(14));
 	if(g_scrollbar.isVisible) g_scrollbar.setCursorButton();
     brw.repaint();
 }
@@ -7552,7 +7598,7 @@ function on_drag_over(action, x, y, mask) {
     g_cursor.y = y;
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) { g_headerbar.setHideButton(); window.Repaint(); return; }
+    if (EoleScaling.onNotify(name, info)) { refreshBrowserScale(); return; }
     switch(name) {
 		case "setGlobalParameter":
 			setGlobalParameter(info[0],info[1]);
