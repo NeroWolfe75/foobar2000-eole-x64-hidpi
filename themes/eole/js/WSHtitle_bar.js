@@ -1,3 +1,25 @@
+// Local CUI typography adapter; geometry continues to use titlePx independently.
+var titleFonts = {};
+function updateTitleFonts() {
+    get_font();
+    var dpi = Number(window.DPI), ratio = 1, source = null;
+    if (g_instancetype === 0 && isFinite(dpi) && dpi > 0) {
+        try { source = window.GetFontCUI(FontTypeCUI.items); } catch (e) {}
+        if (source && isFinite(source.Size) && source.Size > 0) ratio = EoleScaling.getFactor() / (dpi / 96);
+    }
+    ['normal','plus1','min1'].forEach(function(key) {
+        var font = g_font[key];
+        titleFonts[key] = ratio === 1 ? font : gdi.Font(font.Name, Math.max(1,font.Size * ratio), font.Style);
+    });
+}
+function updateTitleSearchFont(box) {
+    box.font_search = box.font_empty = titleFonts.min1;
+    box.CalcText();
+    box.Cx = box.GetCx(box.Cpos);
+}
+function titleSearchIconY(y, paddingTop, inputHeight, iconHeight) {
+    return y + paddingTop + Math.round((inputHeight - iconHeight) / 2);
+}
 include(fb.ProfilePath + 'themes\\eole\\js\\JSdpi_diagnostics.js');
 var colors = {};
 
@@ -167,6 +189,8 @@ function titleImage(image) {
 }
 var titleBarRebuilding = false;
 function refreshTitleBarScale() {
+    updateTitleFonts();
+    updateTitleSearchFont(g_searchbox.inputbox);
     on_mouse_leave();
     g_tooltip.Deactivate();
     resetTitleBarMetrics();
@@ -582,29 +606,29 @@ function build_buttons(){
 			Library: new JSButton(btn.left_m+btn.margin*0, btn.top_m, btn.width, btn.height, "Library", "Library", "", function () {
 				main_panel_state.setValue(0);
 				get_colors();g_searchbox.adapt_look_to_layout();
-			}, false,false,images.library_img,images.library_img,0, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
+			}, false,false,images.library_img,images.library_img,0, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			Playlists: new JSButton(btn.left_m+btn.width+btn.margin*1, btn.top_m, btn.width, btn.height, "Playlists", "Playlists", "", function () {
 				main_panel_state.setValue(1);
 				get_colors();g_searchbox.adapt_look_to_layout();
-			}, false,false,images.playlist_img,images.playlist_img,1, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
+			}, false,false,images.playlist_img,images.playlist_img,1, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			Artist_Bio: new JSButton(btn.left_m+btn.width+btn.width+btn.margin*2, btn.top_m, btn.width, btn.height, "Now playing", "Now playing", "", function () {
 				main_panel_state.setValue(2);
 				get_colors();g_searchbox.adapt_look_to_layout();
-			}, false,false,images.artist_bio_img,images.artist_bio_img,2, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
+			}, false,false,images.artist_bio_img,images.artist_bio_img,2, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			Visualization: new JSButton(btn.left_m+btn.width+btn.width+btn.width+btn.margin*3, btn.top_m, btn.width, btn.height, "Visualization", "Visualization", "", function () {
 				main_panel_state.setValue(3);
 				get_colors();g_searchbox.adapt_look_to_layout();
-			}, false,false,images.visualization_img,images.visualization_img,3, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
+			}, false,false,images.visualization_img,images.visualization_img,3, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			Lyrics: new JSButton(btn.left_m+btn.width*4+btn.margin*4, btn.top_m, btn.width, btn.height, "Lyrics", "Lyrics", "", function () {
 				main_panel_state.setValue(4);
 				get_colors();g_searchbox.adapt_look_to_layout();
-			}, false,false,images.lyrics_img,images.lyrics_img,4, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
+			}, false,false,images.lyrics_img,images.lyrics_img,4, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			NowPlaying: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "nowplaying", "Hide/show right sidebar", function () {
 				toggleNowPlayingState();
-			}, false, false,images.nowplaying_off_icon,images.nowplaying_off_icon,-1, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),
+			}, false, false,images.nowplaying_off_icon,images.nowplaying_off_icon,-1, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			ConfigLayout: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "Configlayout", "Configure Layout", function () {
 				draw_layout_menu(this.x+this.w,this.y+this.h-1);
-			}, false, false,images.config_layout_img,images.config_layout_img,-1, false, false, true,(compact_titlebar.isEqual(2)?g_font.plus1:g_font.normal)),			
+			}, false, false,images.config_layout_img,images.config_layout_img,-1, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			RightSidebar: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "rightsidebar", "Hide/show track infos", function () {
 				if(getNowPlayingState()==1) {
 					toggleTrackInfosState();
@@ -1018,7 +1042,7 @@ function on_paint(gr) {
 	g_panel.draw();
 
 	if(properties.tracktitle_ontop && !(compact_titlebar.isActive() && layout_state.isEqual(0))){
-		gr.GdiDrawText(caption_title, g_font.normal, colors.normal_txt, caption_title_x, 0, Math.max(0, caption_title_w), titlePx(29), DT_LEFT| DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+		gr.GdiDrawText(caption_title, titleFonts.normal, colors.normal_txt, caption_title_x, 0, Math.max(0, caption_title_w), titlePx(29), DT_LEFT| DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
 	}
 
 	if(layout_state.isEqual(0)){
@@ -2399,11 +2423,7 @@ function draw_main_menu(x,y){
 	return true;
 }
 function on_font_changed() {
-	get_font();
-	g_searchbox.onFontChanged();
-    all_btns.calculateSize(true);
-	adapt_buttons_to_layout();
-	window.Repaint();
+    refreshTitleBarScale();
 };
 function on_metadb_changed(metadbs, fromhook) {
 	if(fromhook) return;
@@ -2727,7 +2747,7 @@ oSearch = function() {
 		}
 	}
 	this.onFontChanged = function() {
-		this.inputbox.onFontChanged();
+		updateTitleSearchFont(this.inputbox);
 		this.on_size();
 	}
 	this.toggleVisibility = function(new_state) {
@@ -2802,9 +2822,9 @@ oSearch = function() {
 		this.search_history_bt.draw(gr, this.x+this.w-Math.round(cSearchBox.paddingRight/2 + this.images.search_history_icon.Width/2), this.y+Math.round(this.h/2 - this.images.search_history_icon.Height/2)-titlePx(2), 255);
 
         if(this.inputbox.text.length > 0 || (!(properties.alwaysShowSearch && !compact_titlebar.isActive()) && layout_state.isEqual(0))) {
-            this.reset_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-titlePx(1), this.y+Math.floor((this.h-cSearchBox.paddingBottom)/2-this.reset_bt.img[0].Height/2)+titlePx(2) + (compact_titlebar.isActive()?titlePx(1):0), 255);
+            this.reset_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-titlePx(1), titleSearchIconY(this.y, cSearchBox.paddingTop, this.inputbox.h, this.reset_bt.h), 255);
         } else {
-			this.search_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-titlePx(4), this.y+Math.floor((this.h-cSearchBox.paddingBottom)/2-this.images.search_icon.Height/2)+titlePx(2), 255);
+			this.search_bt.draw(gr, this.x+cSearchBox.paddingLeft-this.images.search_icon.Width-titlePx(4), titleSearchIconY(this.y, cSearchBox.paddingTop, this.inputbox.h, this.search_bt.h), 255);
         };
 
 		this.inputbox.draw(gr, this.x+cSearchBox.paddingLeft, this.y+cSearchBox.paddingTop, 0, 0);
@@ -2938,7 +2958,7 @@ oSearch = function() {
 		}
 	};
 	this.on_init = function() {
-		this.inputbox = new oInputbox(this.w, this.h, "", "Search...", colors.search_txt , 0, 0, colors.selected_bg, g_launchSearch, "g_searchbox", undefined, "g_font.min1");
+		this.inputbox = new oInputbox(this.w, this.h, "", "Search...", colors.search_txt , 0, 0, colors.selected_bg, g_launchSearch, "g_searchbox", undefined, "titleFonts.min1");
         this.inputbox.autovalidation = properties.autosearch;
 		this.adapt_look_to_layout();
     };
@@ -3097,7 +3117,7 @@ function on_init(){
 	} else if(!properties.Remember_previous_state){
 		main_panel_state.setValue(0);
 	}
-	get_font();
+	updateTitleFonts();
 	get_colors();
 	g_panel = new oPanel(properties.panelName,function(){
 		SetPseudoCaption();

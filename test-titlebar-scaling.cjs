@@ -37,6 +37,8 @@ const ctx = vm.createContext({
 vm.runInContext(read('JSstate.js'), ctx);
 vm.runInContext(read('JSbutton.js'), ctx);
 vm.runInContext(read('WSHtitle_bar.js').replace(/^on_init\(\);\r?$/m, ''), ctx);
+ctx.titleFonts = ctx.g_font;
+ctx.updateTitleFonts = ctx.updateTitleSearchFont = () => {}; // Typography tested separately.
 ctx.colors.icons_folder = '';
 ctx.g_panel = new ctx.oPanel('test', () => { ctx.SetCaptionTitleSize(); ctx.g_searchbox.on_size(); });
 ctx.resetTitleBarMetrics();
