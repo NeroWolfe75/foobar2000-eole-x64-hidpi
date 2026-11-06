@@ -38,6 +38,8 @@ function host(source) {
     });
     vm.runInContext(read('JSstate.js'), ctx);
     vm.runInContext(source.replace(/^on_init\(\);\r?$/m, ''), ctx);
+    // Font adapter has its own tests; this host isolates geometry.
+    ctx.updateControlsFonts = noop;
     ctx.g_panel = new ctx.oPanel();
     // Time formatting is independent of geometry and uses host extensions.
     ctx.evalTimeDisplayed = noop;

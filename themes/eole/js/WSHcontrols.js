@@ -1,3 +1,15 @@
+// Controls-only CUI compatibility adapter. Never scales an already adapted font.
+var controlsFonts = {};
+function controlsFont(key) { return controlsFonts[key] || g_font[key]; }
+function updateControlsFonts() {
+    get_font();
+    var dpi = Number(window.DPI);
+    var ratio = g_instancetype === 0 && isFinite(dpi) && dpi > 0 ? EoleScaling.getFactor() / (dpi / 96) : 1;
+    ['normal', 'plus1', 'plus2', 'italicplus1', 'italic'].forEach(function(key) {
+        var source = g_font[key];
+        controlsFonts[key] = ratio === 1 ? source : gdi.Font(source.Name, Math.max(1, source.Size * ratio), source.Style);
+    });
+}
 var colors = {};
 var properties = {
 	panelName: 'WSHcontrols',
@@ -222,6 +234,7 @@ function cancelControlsDrag() {
     g_cursor.onMouse("leave", -1, -1);
 }
 function refreshControlsScale() {
+    updateControlsFonts();
     cancelControlsDrag();
     resetControlsMetrics();
     ResetProgress();
@@ -470,9 +483,9 @@ function adapt_display_to_layout(new_track){
 			buttons_mini.Next.x = -controlsPx(77);
 		}
 		buttons.Pause.x = -button_right_m+controlsPx(7);
-		font_adjusted = g_font.normal;
-		font_adjusted_italic = g_font.normal;
-		time_font = g_font.normal;
+		font_adjusted = controlsFont("normal");
+		font_adjusted_italic = controlsFont("normal");
+		time_font = controlsFont("normal");
 	} else {
 		if(!properties.displayStop || !fb.IsPlaying){
 			buttons.Stop.changeState(ButtonStates.hide);
@@ -484,13 +497,13 @@ function adapt_display_to_layout(new_track){
 
 		hideProgressWhenVolumeChange = false;
 		if(mini_controlbar.isActive()) {
-			font_adjusted = g_font.plus1;
-			font_adjusted_italic = g_font.italicplus1;
-			time_font = g_font.plus1;
+			font_adjusted = controlsFont("plus1");
+			font_adjusted_italic = controlsFont("italicplus1");
+			time_font = controlsFont("plus1");
 		} else {
-			font_adjusted = g_font.plus1;
-			font_adjusted_italic = g_font.italicplus1;
-			time_font = g_font.plus2;
+			font_adjusted = controlsFont("plus1");
+			font_adjusted_italic = controlsFont("italicplus1");
+			time_font = controlsFont("plus2");
 		}
 
 		for (var i in buttons_mini) {
@@ -572,6 +585,7 @@ function adapt_display_to_layout(new_track){
 	}
 }
 function on_font_changed() {
+    updateControlsFonts();
 	g_panel.on_font_changed()
 }
 function build_buttons(){
@@ -997,7 +1011,7 @@ function on_paint(gr) {
                 drawControlsText(gr, g_text_title_prefix, font_adjusted , colors.normal_txt, progress_margin_left, margin_top_adapted + title_margin_top, ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 			drawControlsText(gr, scheduler_string+g_text_title, font_adjusted , colors.normal_txt, progress_margin_left+title_prefix_length, margin_top_adapted + title_margin_top, ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
             if (!mini_controlbar.isActive() && properties.twoLinesDetails)
-                drawControlsText(gr, g_text_second_line, g_font.italic, colors.normal_txt_secondary, progress_margin_left, margin_top_adapted + title_margin_top + (mini_controlbar.isActive()||layout_state.isEqual(1)?controlsPx(14):controlsPx(16)), ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+                drawControlsText(gr, g_text_second_line, controlsFont("italic"), colors.normal_txt_secondary, progress_margin_left, margin_top_adapted + title_margin_top + (mini_controlbar.isActive()||layout_state.isEqual(1)?controlsPx(14):controlsPx(16)), ww_progress - timeInfo_length, controlsPx(10),  DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 
             var title_length = g_panel.get_title_length(gr)+title_prefix_length;
 			drawControlsText(gr, g_text_artist, font_adjusted_italic , colors.normal_txt, progress_margin_left+title_length +((layout_state.isEqual(0))?controlsPx(4):controlsPx(2)), margin_top_adapted + artist_margin_top, ww_progress - title_length - timeInfo_length, controlsPx(10), DT_LEFT | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -1587,6 +1601,8 @@ function oPanel(){
 	this.artist_length = -1;
 	this.time_length = -1;
 	this.fullTitle_length = -1;
+        this.title_prefix_length = -1;
+        this.title_secondary_length = -1;
 	this.title_txt = '';
 	this.title_prefix_txt = '';
 	this.title_secondary_txt = '';
@@ -1654,7 +1670,7 @@ function oPanel(){
 	}
 	this.get_time_length = function(gr){
 		if (this.time_length < 0) {
-			this.time_length = gr.CalcTextWidth(this.time_txt, g_font.plus1) + controlsPx(10);
+			this.time_length = gr.CalcTextWidth(this.time_txt, controlsFont("plus1")) + controlsPx(10);
 		}
 		return this.time_length;
 	}
@@ -3959,7 +3975,7 @@ function on_init(){
     resetControlsMetrics();
 	g_cursor = new oCursor();
 	g_panel = new oPanel();
-	get_font();
+	updateControlsFonts();
 	get_colors();	
 	g_tooltip = new oTooltip('g_tooltip');
 	g_genre_cache = new oGenreCache();
