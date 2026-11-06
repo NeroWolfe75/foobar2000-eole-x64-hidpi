@@ -63,7 +63,6 @@ function refreshBrowserScale() {
     on_size(window.Width, window.Height);
     scroll = scroll_ = g_scrollbar.check_scroll(anchor / Math.max(1, brw.totalColumns) * brw.rowHeight);
     g_scrollbar.setCursor(brw.totalRowsVis * brw.rowHeight, brw.rowHeight * brw.rowsCount, scroll);
-    g_scrollbar.setCursorButton();
     window.Repaint();
 }
 var found=false;
@@ -4019,7 +4018,8 @@ oScrollbar = function(parentObjectName) {
 		return scroll_to_check;
 	}
 	this.setCursor = function(h_vis, h_tot, offset) {
-		if(!ww || !wh || wh < 100) {
+		if(!ww || !wh || wh < 100 || !isFinite(this.area_h) || this.area_h <= 0) {
+            this.isVisible = false;
 			return true;
 		}
 
@@ -4037,7 +4037,7 @@ oScrollbar = function(parentObjectName) {
 			// cursor pos
 			var ratio = offset / (h_tot - h_vis);
 			this.cursorPos = this.area_y + Math.round((this.area_h - this.cursorHeight) * ratio);
-			if (typeof this.buttons[0] === 'undefined' || this.buttons[0] == null || prevCursorHeight!=this.cursorHeight) {
+			if (typeof this.buttons[0] === 'undefined' || this.buttons[0] == null || prevCursorHeight!=this.cursorHeight || this.cursorImage_normal.Width !== Math.ceil(this.cursorWidth) || this.imageWidthNormal !== this.cursorWidthNormal) {
 				this.setCursorButton();
 			}
 		} else if(brw.finishLoading) {
@@ -4069,22 +4069,28 @@ oScrollbar = function(parentObjectName) {
 	}
 
     this.setCursorButton = function() {
+        // No cursor geometry exists until setCursor has found scrollable content.
+        if (!this.isVisible) return;
+        if (!isFinite(this.cursorWidth) || !isFinite(this.cursorHeight) || this.cursorWidth <= 0 || this.cursorHeight <= 0) return;
+        // Raster bounds cover fractional geometry without changing drawing or hit-test.
+        var imageWidth = Math.ceil(this.cursorWidth), imageHeight = Math.ceil(this.cursorHeight + 2);
+        this.imageWidthNormal = this.cursorWidthNormal;
         // normal cursor Image
-        this.cursorImage_normal = gdi.CreateImage(this.cursorWidth, this.cursorHeight+2);
+        this.cursorImage_normal = gdi.CreateImage(imageWidth, imageHeight);
         var gb = this.cursorImage_normal.GetGraphics();
 			gb.FillSolidRect(this.cursorWidth-this.cursorWidthNormal-1, browserScroll.marginTop-1, this.cursorWidthNormal, this.cursorHeight-browserScroll.marginTop-browserScroll.marginBottom+3, colors.scrollbar_cursor_outline);
 			gb.FillSolidRect(this.cursorWidth-this.cursorWidthNormal, browserScroll.marginTop, this.cursorWidthNormal-2, this.cursorHeight-browserScroll.marginTop-browserScroll.marginBottom+1, colors.scrollbar_normal_cursor);
         this.cursorImage_normal.ReleaseGraphics(gb);
 
         // hover cursor Image
-        this.cursorImage_hover = gdi.CreateImage(this.cursorWidth, this.cursorHeight+2);
+        this.cursorImage_hover = gdi.CreateImage(imageWidth, imageHeight);
         gb = this.cursorImage_hover.GetGraphics();
 			gb.FillSolidRect(this.cursorWidth-browserScroll.hoverWidth-1,0, browserScroll.hoverWidth+2,this.cursorHeight+2,colors.scrollbar_cursor_outline);
 			gb.FillSolidRect(this.cursorWidth-browserScroll.hoverWidth,1, browserScroll.hoverWidth,this.cursorHeight,colors.scrollbar_hover_cursor);
         this.cursorImage_hover.ReleaseGraphics(gb);
 
         // down cursor Image
-        this.cursorImage_down = gdi.CreateImage(this.cursorWidth, this.cursorHeight+2);
+        this.cursorImage_down = gdi.CreateImage(imageWidth, imageHeight);
         gb = this.cursorImage_down.GetGraphics();
 			gb.FillSolidRect(this.cursorWidth-browserScroll.downWidth-1,0, browserScroll.downWidth+2,this.cursorHeight+2,colors.scrollbar_cursor_outline);
 			gb.FillSolidRect(this.cursorWidth-browserScroll.downWidth,1, browserScroll.downWidth,this.cursorHeight,colors.scrollbar_down_cursor);
