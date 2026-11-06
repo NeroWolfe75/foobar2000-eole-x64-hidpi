@@ -22,6 +22,7 @@ Object.assign(c,{g_dragA:false,g_dragR:false,g_dragC:false,g_showlist:{idx:-1,y:
 vm.runInContext(source.slice(a,b).replace('this.setActiveRow =','target.setActiveRow ='),c);
 c.target.setActiveRow(50,80);assert.equal(c.target.activeIndex,0);
 c.target.setActiveRow(160,80);assert.equal(c.target.activeIndex,1);
+c.updateBrowserFonts = c.invalidateBrowserText = () => {};
 // Refresh must keep group objects and search state; native layout is mocked.
 const groups=[{selected:true}];c.brw={rowHeight:152,totalColumns:9,groups,groups_draw:groups,totalRowsVis:3,rowsCount:50,on_init(){},showheaderbar(){},refresh_thumbnails(){},refresh_shadows(){}};
 c.g_headerbar={setButtons(){}};c.g_filterbox={inputbox:{text:'Bach'},getImages(){}};
