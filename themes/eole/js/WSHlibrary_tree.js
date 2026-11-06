@@ -1,3 +1,28 @@
+// Local CUI typography; shared fonts and tooltip keep their original sizes.
+var treeFonts = {}, treeFontSize = 12, treeTextDirty = true;
+function updateTreeFonts() {
+    get_font();
+    var dpi = Number(window.DPI), ratio = 1, source = null;
+    if (g_instancetype === 0 && isFinite(dpi) && dpi > 0) {
+        try { source = window.GetFontCUI(FontTypeCUI.items); } catch (e) {}
+        if (source && isFinite(source.Size) && source.Size > 0) ratio = EoleScaling.getFactor() / (dpi / 96);
+    }
+    Object.keys(g_font).forEach(function(key) {
+        var font = g_font[key];
+        if (font && typeof font.Size === 'number') treeFonts[key] = ratio === 1 ? font : gdi.Font(font.Name, Math.max(1, font.Size * ratio), font.Style);
+    });
+    treeFontSize = Math.max(1, g_fsize * ratio);
+    treeTextDirty = true;
+}
+function measureTreeItems() {
+    var image = gdi.CreateImage(1, 1), gr = image.GetGraphics();
+    pop.tree.forEach(function(item) {
+        var count = pop.show_counts && (!item.track || !p.show_tracks) ? " " + item.item.length : "";
+        item.w = gr.CalcTextWidth(item.name, ui.font) + gr.CalcTextWidth(count, ui.font) + ui.row_h * 0.2;
+    });
+    image.ReleaseGraphics(gr);
+}
+
 var properties = {
     panelName: 'WSHlibrary_tree',
     darklayout: window.GetProperty("_DISPLAY: Dark layout", false),
@@ -46,6 +71,7 @@ function refreshLibraryTreeScale() {
     pop.leave();
     but.leave();
     g_tooltip.Deactivate();
+    updateTreeFonts();
     resetTreeMetrics();
     ui.setRowPadding();
     get_images();
@@ -237,7 +263,7 @@ oTagSwitcherBar_old = function() {
 		//Calculate text size
 		total_txt_size = 0
 		for(i = this.items_txt.length-1; i >= 0; i--) {
-			this.items_width[i] = gr.CalcTextWidth(this.items_txt[i],g_font.min1);
+			this.items_width[i] = gr.CalcTextWidth(this.items_txt[i],treeFonts.min1);
 			total_txt_size += this.items_width[i];
 		}
 		var txt_padding_sides = Math.round(((this.w-(this.margin_left)*2-this.margin_right-((draw_right_line)?1:0)-((p.showFiltersTogglerBtn)?this.hide_bt.w:0))-total_txt_size)/(this.items_txt.length));
@@ -252,7 +278,7 @@ oTagSwitcherBar_old = function() {
 			if(this.items_txt[i].length==1){
 				gr.DrawImage(this.images.library_tree, this.items_x[i]+Math.round(txt_padding_sides/2)-4, this.txt_top_margin+Math.floor((this.h-this.images.library_tree.Height)/2)-1, this.images.library_tree.Width, this.images.library_tree.Height, 0, 0, this.images.library_tree.Width, this.images.library_tree.Height, 0, (i==this.activeItem || i==this.hoverItem)?255:colors.btn_inactive_opacity);
 			} else {
-				gr.GdiDrawText(this.items_txt[i], g_font.min1, (i==this.activeItem || i==this.hoverItem)?colors.full_txt:colors.inactive_txt, this.items_x[i], this.txt_top_margin, this.items_width[i], this.h, DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+				gr.GdiDrawText(this.items_txt[i], treeFonts.min1, (i==this.activeItem || i==this.hoverItem)?colors.full_txt:colors.inactive_txt, this.items_x[i], this.txt_top_margin, this.items_width[i], this.h, DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
 			}
 			if(i==this.activeItem || i==this.hoverItem) gr.FillSolidRect(this.items_x[i]+Math.round(txt_padding_sides/2)-9, this.y+this.h-1,  this.items_width[i]-Math.round(txt_padding_sides/2)*2+16, 1, colors.normal_txt);
 		}
@@ -428,15 +454,15 @@ oTagSwitcherBar = function() {
 		//Calculate text size
 		total_txt_size = 0
 		for(i = this.items_txt.length-1; i >= 0; i--) {
-			this.items_width[i] = gr.CalcTextWidth(this.items_txt[i],g_font.min1);
+			this.items_width[i] = gr.CalcTextWidth(this.items_txt[i],treeFonts.min1);
 			total_txt_size += this.items_width[i];
 		}
 		var tx = this.x + this.margin_left;
 
 		//Draw texts	
 		var text_x = 16;
-		gr.GdiDrawText(this.items_txt[0], g_font.normal, colors.full_txt, text_x, this.txt_top_margin, this.w, this.h, DT_LEFT | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
-		var switcher_x = gr.CalcTextWidth(this.items_txt[0],g_font.normal)+text_x;
+		gr.GdiDrawText(this.items_txt[0], treeFonts.normal, colors.full_txt, text_x, this.txt_top_margin, this.w, this.h, DT_LEFT | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+		var switcher_x = gr.CalcTextWidth(this.items_txt[0],treeFonts.normal)+text_x;
 		this.search_history_bt.draw(gr, switcher_x, this.y+Math.round(this.h/2 - this.images.search_history_icon.Height/2), 255);
 		
 		if(p.showFiltersTogglerBtn) this.hide_bt.draw(gr, this.x+this.w-(this.hide_bt.w), this.y, 255);
@@ -701,8 +727,8 @@ oPlaylistManager = function(name) {
                 // playlist total items
                 if(cPlaylistManager.showTotalItems) {
                     t = plman.PlaylistItemCount(this.playlists[i].idx);
-                    this.tw = gr.CalcTextWidth(t+"  ", g_font.min1);
-                    gr.GdiDrawText(t, g_font.min1, blendColors(txt_color, bg_color, 0.2), cx + bg_margin_left + txt_margin, cy, cw - bg_margin_left*2 - txt_margin*2 - this.scr_w, ch, DT_RIGHT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    this.tw = gr.CalcTextWidth(t+"  ", treeFonts.min1);
+                    gr.GdiDrawText(t, treeFonts.min1, blendColors(txt_color, bg_color, 0.2), cx + bg_margin_left + txt_margin, cy, cw - bg_margin_left*2 - txt_margin*2 - this.scr_w, ch, DT_RIGHT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
                 } else {
                     this.tw = 0;
                 };
@@ -715,9 +741,9 @@ oPlaylistManager = function(name) {
 
                 // draw playlist name
                 if((this.activeIndex == i + 1 && cPlaylistManager.blink_counter < 0) || (cPlaylistManager.blink_id == i + 1 && cPlaylistManager.blink_row != 0)) {
-                    gr.GdiDrawText("+ " + this.playlists[i].name , g_font.boldplus1, txt_color, cx + playlistname_padding_left + bg_margin_left + txt_margin, cy, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    gr.GdiDrawText("+ " + this.playlists[i].name , treeFonts.boldplus1, txt_color, cx + playlistname_padding_left + bg_margin_left + txt_margin, cy, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
                 } else {
-                    gr.GdiDrawText(this.playlists[i].name , g_font.normal, blendColors(txt_color, bg_color, 0.2), cx + playlistname_padding_left + bg_margin_left + txt_margin, cy, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    gr.GdiDrawText(this.playlists[i].name , treeFonts.normal, blendColors(txt_color, bg_color, 0.2), cx + playlistname_padding_left + bg_margin_left + txt_margin, cy, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
                 };
 
 
@@ -739,23 +765,23 @@ oPlaylistManager = function(name) {
             // draw flashing top bar item on lbtn_up after a drag'n drop
             if(cPlaylistManager.blink_counter > -1) {
                 if(cPlaylistManager.blink_row == 0) {
-					gr.GdiDrawText("+ Sent to a new Playlist" , g_font.boldplus1, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+					gr.GdiDrawText("+ Sent to a new Playlist" , treeFonts.boldplus1, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
                     if(cPlaylistManager.blink_counter <= 6 && Math.floor(cPlaylistManager.blink_counter / 2) == Math.ceil(cPlaylistManager.blink_counter / 2)) {
 						gr.FillSolidRect(cx + bg_margin_left, this.y +(cPlaylistManager.topbarHeight-31), cw - bg_margin_left*2 - this.scr_w, ch+1, colors.pm_blink);
 						gr.DrawRect(cx + bg_margin_left, this.y +(cPlaylistManager.topbarHeight-31), cw - bg_margin_left*2 - this.scr_w - 1, ch, 1.0, colors.pm_blink_rectline);
                     };
                 } else {
-                    gr.GdiDrawText("Send to ..." , g_font.normal, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    gr.GdiDrawText("Send to ..." , treeFonts.normal, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
                 };
             } else {
                 if(this.activeRow == 0) {
-                    gr.GdiDrawText("+ Send to a new Playlist" , g_font.boldplus1, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    gr.GdiDrawText("+ Send to a new Playlist" , treeFonts.boldplus1, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
 
 					gr.FillSolidRect(cx + bg_margin_left, this.y +(cPlaylistManager.topbarHeight-31), cw - bg_margin_left*2 - this.scr_w, ch+1, colors.pm_blink);
 					gr.DrawRect(cx + bg_margin_left, this.y +(cPlaylistManager.topbarHeight-31), cw - bg_margin_left*2 - this.scr_w - 1, ch, 1.0, colors.pm_blink_rectline);
 
                 } else {
-                    gr.GdiDrawText("Send to ..." , g_font.normal, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    gr.GdiDrawText("Send to ..." , treeFonts.normal, txt_color, cx + bg_margin_left + txt_margin, this.y + cPlaylistManager.topbarHeight - 30, cw - bg_margin_left*2 - txt_margin*2 - this.tw - this.scr_w, ch, DT_LEFT | DT_CALCRECT | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
                 };
             };
 
@@ -1046,10 +1072,10 @@ function userinterface() {
         var base = window.GetProperty("Row Vertical Item Padding", 18);
         if (typeof new_padding !== 'undefined') {
             new_padding = Math.max(treePx(this.row_p_min), new_padding);
-            base = (new_padding - g_fsize) / EoleScaling.getFactor() + 11;
+            base = (new_padding - treeFontSize) / EoleScaling.getFactor() + 11;
             window.SetProperty("Row Vertical Item Padding", base);
         }
-        this.row_p = Math.max(1, g_fsize + treePx(base - 11));
+        this.row_p = Math.max(1, treeFontSize + treePx(base - 11));
         if (typeof new_padding !== 'undefined') {
             on_size(window.Width, window.Height);
             window.Repaint();
@@ -1134,9 +1160,9 @@ function userinterface() {
     this.get_font = function() {
         orig_font_sz = window.GetProperty("SYSTEM.Font Size", 16);
 
-		this.font = g_font.normal;
-		this.s_font = g_font.normal;
-		this.font_small = g_font.min2;
+		this.font = treeFonts.normal;
+		this.s_font = treeFonts.normal;
+		this.font_small = treeFonts.min2;
         this.calc_text();
     }
 
@@ -1190,13 +1216,9 @@ function on_colours_changed() {
 }
 
 function on_font_changed() {
-	get_font();
-    ui.get_font();
-	ui.setRowPadding();
-    sbar.reset();
-    on_size(window.Width, window.Height);
-    if (p.s_show || ui.scrollbar_show) but.refresh(true);
+    refreshLibraryTreeScale();
 }
+
 
 function scrollbar() {
     var smoothness = 1 - window.GetProperty("Scroll: Smooth Scroll Level 0-1", 0.6561);
@@ -1552,10 +1574,10 @@ function panel_operations() {
         var im = gdi.CreateImage(1, 1),
             g = im.GetGraphics();
         for (i = 0; i < this.filt.length; i++) {
-            this.f_w[i] = g.CalcTextWidth(this.filt[i].name, g_font.normal);
-            if (!i) this.f_h = g.CalcTextHeight("String", g_font.normal);
+            this.f_w[i] = g.CalcTextWidth(this.filt[i].name, treeFonts.normal);
+            if (!i) this.f_h = g.CalcTextHeight("String", treeFonts.normal);
         }
-        this.f_sw = g.CalcTextWidth("?", g_font.normal);
+        this.f_sw = g.CalcTextWidth("?", treeFonts.normal);
         this.f_x1 = ui.w - ui.margin - this.f_w[this.filter_by] - this.f_sw;
         this.s_w2 = this.s_show > 1 ? this.f_x1 - this.s_x - treePx(11) : this.s_w1 - Math.round(ui.row_h * 0.75) - this.s_x + 1;
         im.ReleaseGraphics(g);
@@ -2656,18 +2678,18 @@ function populate() {
 				var py = p.s_h + Math.round((ui.h-p.s_h)  / 2)-1;
 				var text1 = "No items";
 				var text2 = "matching";
-				gr.GdiDrawText(text1, g_font.plus5, colors.normal_txt, px, py - 40, ui.w, 36, DT_CENTER | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+				gr.GdiDrawText(text1, treeFonts.plus5, colors.normal_txt, px, py - 40, ui.w, 36, DT_CENTER | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 				gr.FillSolidRect(px+Math.round(ui.w/2-line_width/2),py, line_width, 1, colors.border);
-				gr.GdiDrawText(text2, g_font.italicplus1, colors.faded_txt, px, py + 6, ui.w, 20, DT_CENTER | DT_TOP | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+				gr.GdiDrawText(text2, treeFonts.italicplus1, colors.faded_txt, px, py + 6, ui.w, 20, DT_CENTER | DT_TOP | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 				return;
 				//return gr.GdiDrawText(lib.none, ui.font, ui.textcol, ui.margin, p.s_h, ui.w - p.r_mg, ui.row_h * (lib.none.length > 14 ? 5 : 1), 0x00000004 | 0x00000400);
 			} else {
 				var px = 0;
 				var line_width = Math.min(130,Math.round(ui.w-40));
 				var py = p.s_h + Math.round((ui.h-p.s_h)  / 2)-1;
-				gr.GdiDrawText("Loading...", g_font.plus3, colors.normal_txt, px, py - 40, ui.w, 36, DT_CENTER | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+				gr.GdiDrawText("Loading...", treeFonts.plus3, colors.normal_txt, px, py - 40, ui.w, 36, DT_CENTER | DT_BOTTOM | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 				gr.FillSolidRect(px+Math.round(ui.w/2-line_width/2),py, line_width, 1, colors.border);
-				gr.GdiDrawText("library tree", g_font.italicplus1, colors.faded_txt, px, py + 6, ui.w, 20, DT_CENTER | DT_TOP | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
+				gr.GdiDrawText("library tree", treeFonts.italicplus1, colors.faded_txt, px, py + 6, ui.w, 20, DT_CENTER | DT_TOP | DT_CALCRECT | DT_END_ELLIPSIS | DT_NOPREFIX);
 				return;
 				//return gr.GdiDrawText(lib.none, ui.font, ui.textcol, ui.margin, p.s_h, ui.w - p.r_mg, ui.row_h * (lib.none.length > 14 ? 5 : 1), 0x00000004 | 0x00000400);
 			}
@@ -3133,7 +3155,9 @@ function on_size(w, h) {
 	if (!ui.w || !ui.h) return;
 	if(window.IsVisible || first_on_size){
 		ui.get_font();
+        p.calc_text();
 		p.on_size();
+        if (treeTextDirty) { measureTreeItems(); treeTextDirty = false; }
         if (treeScrollAnchor !== null) {
             sbar.delta = sbar.scroll = sbar.s1 = sbar.s2 = Math.max(0, Math.min(treeScrollAnchor * ui.row_h, sbar.scrollable_lines * ui.row_h));
             sbar.metrics(sbar.x, sbar.y, sbar.w, sbar.h, sbar.rows_drawn, ui.row_h);
@@ -3143,7 +3167,7 @@ function on_size(w, h) {
 		jS.on_size();
 		if(properties.DropInplaylist) pman.setSize(ui.w, 0, ui.w, ui.h);
 
-		g_tagswitcherbar.setSize(ui.w, g_tagswitcherbar.default_height, g_fsize-1);
+		g_tagswitcherbar.setSize(ui.w, g_tagswitcherbar.default_height, treeFontSize-1);
 
 		// set wallpaper
 		if(properties.showwallpaper){
@@ -3527,6 +3551,7 @@ function searchLibrary() {
 		this.y = ((p.tag_switcherbar)?g_tagswitcherbar.default_height:0);
 		this.w = w;
 		this.h = h;
+        calc_text();
 	}
     this.draw = function(gr) {
         s = Math.min(Math.max(s, 0), p.s_txt.length);
@@ -3541,7 +3566,7 @@ function searchLibrary() {
             this.drawsel(gr);
             get_offset(gr);
             gr.GdiDrawText(p.s_txt.substr(offset), ui.font, colors.normal_txt, p.s_x, this.y, p.s_w2, p.s_sp, p.l);
-        } else if(!(p.s_search)) gr.GdiDrawText("Filter...", g_font.plus1, colors.normal_txt, p.s_x, this.y, p.s_w2-5, p.s_sp-1, p.l | DT_END_ELLIPSIS);
+        } else if(!(p.s_search)) gr.GdiDrawText("Filter...", treeFonts.plus1, colors.normal_txt, p.s_x, this.y, p.s_w2-5, p.s_sp-1, p.l | DT_END_ELLIPSIS);
         sL.drawcursor(gr);
 
         if (p.s_show > 1) {
@@ -3632,9 +3657,9 @@ var j_Search = function() {
 
     this.draw = function(gr) {
         if (jSearch) {
-            var j_w = gr.CalcTextWidth(jSearch, g_font.plus7) + 25;
+            var j_w = gr.CalcTextWidth(jSearch, treeFonts.plus7) + 25;
             gr.FillSolidRect(j_x - j_w / 2-5, j_y, j_w+10, j_h, colors.keyboard_search_bg);
-            gr.GdiDrawText(jSearch.toUpperCase(), g_font.plus6, jump_search ? 0xfffafafa : 0xffff4646, j_x - j_w / 2, j_y, j_w, j_h, p.cc);
+            gr.GdiDrawText(jSearch.toUpperCase(), treeFonts.plus6, jump_search ? 0xfffafafa : 0xffff4646, j_x - j_w / 2, j_y, j_w, j_h, p.cc);
         }
     }
 }
@@ -5278,7 +5303,7 @@ function toggleBlurWallpaper(wallpaper_blur_state){
 }
 function on_init() {
     resetTreeMetrics();
-	get_font();
+	updateTreeFonts();
     get_colors();
 	get_images();
 	g_tooltip = new oTooltip('ui');
