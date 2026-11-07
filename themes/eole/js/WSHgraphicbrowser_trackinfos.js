@@ -2167,6 +2167,12 @@ oShowList = function(parentPanelName) {
 			}
 		}
 	}
+	this.getCoverGeometry = function(){
+		// Physical pixels: fit artwork inside the expanded list, without scaling again.
+		var size = Math.max(0, Math.floor(Math.min(this.CoverSize - 2*this.marginCover,
+			brw.w - 2*this.marginCover, this.h - this.marginTop - this.marginBot - 2*this.marginCover)));
+		return {x:this.x + brw.w - this.marginCover - size, y:this.y + this.marginTop + this.marginCover, size:size};
+	}
 	this.setMarginRight = function(){
 		if(properties.showlistShowCover>0 && !(properties.showlistShowCover==1 && properties.right_panel_follow_cursor && trackinfoslib_state.isActive() && nowplayinglib_state.isActive())){
 			this.MarginRight = this.MarginRightFromCover + this.CoverSize;
@@ -2235,8 +2241,8 @@ oShowList = function(parentPanelName) {
 			this.heightMin = properties.showlistheightMin;
 		}
 
+		this.marginCover = browserPx(properties.showlistCoverMargin);
 		this.CoverSize = browserPx(properties.showlistCoverMaxSize);
-		var totalColsVisMax_old = this.totalColsVisMax;
 		this.totalColsVisMax=1;
 		var decrement_count = 1;
 		while(this.CoverSize > properties.showlistCoverMinSize && this.totalColsVisMax==1){
@@ -2278,10 +2284,10 @@ oShowList = function(parentPanelName) {
 			if(this.odd_tracks_count && this.totalColsVisMax>1)
 				this.totalHeight += this.textHeight;
 		} else {
-			if(this.odd_tracks_count && this.totalColsVisMax>1 && totalColsVisMax_old<=1)
-				this.totalHeight += this.textHeight;
-			else if(!(this.odd_tracks_count && this.totalColsVisMax>1) && (this.odd_tracks_count && totalColsVisMax_old>1))
-				this.totalHeight -= this.textHeight;
+			// Reuse rows and selection, but rebuild physical metrics after a font/scale change.
+			this.totalHeight = this.rows_.length * this.textHeight;
+			this.rows_.forEach(function(row) { row.h = this.textHeight; }, this);
+			if(this.odd_tracks_count && this.totalColsVisMax>1) this.totalHeight += this.textHeight;
 		}
 
         var a = Math.ceil(this.totalHeight / this.totalColsVisMax);
@@ -2307,7 +2313,6 @@ oShowList = function(parentPanelName) {
         }
 
 		if(this.CoverSize>this.h-this.marginCover-10) this.CoverSize=this.h-(properties.CoverGridNoText?0:this.marginCover)-10;
-		this.coverRealSize = this.CoverSize-2*this.marginCover;
 		this.setMarginRight();
 
         // calc columnWidth to use for drawing
@@ -2316,6 +2321,11 @@ oShowList = function(parentPanelName) {
         this.columnWidth = Math.floor(brw.w - this.MarginLeft - this.MarginRight) / this.totalColsVis;
 
 		this.setColumns(columnsOffset);
+		var coverSize = this.getCoverGeometry().size;
+		if(this.coverRealSize !== coverSize) this.cover_shadow = null;
+		this.coverRealSize = coverSize;
+		this.cover_x = -1;
+		this.isHoverCover = false;
     }
 
     this.setColumns = function(columnsOffset) {
@@ -2536,9 +2546,11 @@ oShowList = function(parentPanelName) {
 				}
 
 				//draw album cover
-				if(properties.showlistShowCover>0 && !(properties.showlistShowCover==1 && properties.right_panel_follow_cursor && trackinfoslib_state.isActive() && nowplayinglib_state.isActive()) && this.idx > -1 && isImage(this.showlist_img) && (this.h-this.delta_)<40){
-					this.cover_x = this.x+this.w-this.CoverSize+this.marginCover;
-					this.cover_y = this.y+this.marginTop+this.marginCover;
+				var coverGeometry = this.getCoverGeometry();
+				if(coverGeometry.size > 0 && properties.showlistShowCover>0 && !(properties.showlistShowCover==1 && properties.right_panel_follow_cursor && trackinfoslib_state.isActive() && nowplayinglib_state.isActive()) && this.idx > -1 && isImage(this.showlist_img) && (this.h-this.delta_)<40){
+					this.coverRealSize = coverGeometry.size;
+					this.cover_x = coverGeometry.x;
+					this.cover_y = coverGeometry.y;
 					if(properties.showCoverShadow && properties.CoverShadowOpacity>0) {
 						if(!this.cover_shadow || this.cover_shadow==null) this.cover_shadow = createCoverShadowStack(this.coverRealSize, this.coverRealSize, colors.cover_shadow,10);
 						gr.DrawImage(this.cover_shadow, this.cover_x-8, this.cover_y-8, this.coverRealSize+20, this.coverRealSize+20, 0, 0, this.cover_shadow.Width, this.cover_shadow.Height);
@@ -2548,7 +2560,10 @@ oShowList = function(parentPanelName) {
 						gr.FillSolidRect(this.cover_x, this.cover_y, this.coverRealSize, this.coverRealSize, colors.overlay_on_hover);
 						this.play_bt.draw(gr, this.cover_x+ Math.round(this.coverRealSize/2)-35, this.cover_y+ Math.round(this.coverRealSize/2)-35, 255);
 					}
-				} else this.cover_x = -1;
+				} else {
+					this.cover_x = -1;
+					this.isHoverCover = false;
+				}
 
                 // draw columns & tracks
                 if(this.idx > -1) {
