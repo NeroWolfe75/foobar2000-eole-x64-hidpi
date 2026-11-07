@@ -1173,7 +1173,9 @@ function userinterface() {
         this.pad = treePx(window.GetProperty("Tree Indent", 19));
         this.node_sz_begin = treePx(Math.max(window.GetProperty("Node: Size", 9), 6));
         this.row_h = this.row_p;
-        this.node_sz = Math.min(this.node_sz_begin, this.row_h - treePx(2));
+        this.node_sz = Math.floor(Math.min(this.node_sz_begin, this.row_h - treePx(2)));
+        // Below the minimum drawable node size, omit the node rather than allocate a placeholder.
+        if (!isFinite(this.node_sz) || this.node_sz < treePx(6)) this.node_sz = 0;
         sp = Math.round(g.CalcTextWidth(" ", this.font));
         sp1 = Math.max(Math.round(sp * 1.5), treePx(6));
         sp2 = Math.round(g.CalcTextWidth(this.expand, this.font));
@@ -2136,6 +2138,7 @@ function populate() {
 	this.autoExpandSingleChild = window.GetProperty("Node: Auto Expand Single Childs", false);
     this.show_aggregate_item = window.GetProperty("Node: Show Aggregate Item", false);
     var symb = window.CreateThemeManager("TREEVIEW");
+    if (ui.node_sz > 0) {
     var im = gdi.CreateImage(ui.node_sz, ui.node_sz),
         g = im.GetGraphics(),
         symb_style = 0;
@@ -2148,6 +2151,7 @@ function populate() {
     }
     im.ReleaseGraphics(g);
     im = undefined;
+    }
     var symb_style = 0;
     this.line_l = 0;
     this.sel_items = [];
@@ -2165,7 +2169,7 @@ function populate() {
         return n;
     }
     var check_node = function(gr) {
-        if (sbar.draw_timer || ui.node_style==0) return;
+        if (sbar.draw_timer || ui.node_style==0 || !ui.node_sz) return;
         symb_style = 0;
         try {
             symb.SetPartAndStateId(2, 1);
@@ -2176,6 +2180,7 @@ function populate() {
         }
     }
     var draw_node = function(gr, parent, x, y, hover, index) {
+        if (!ui.node_sz) return;
 		symb_style = (ui.node_themed)? ui.node_style : 0;
 		y = Math.round(y);
 		if(hover) {
@@ -2806,7 +2811,7 @@ function populate() {
 		if (p.tooltip) this.deactivate_tooltip();
         if (ix < this.tree.length && ix >= 0 && !ui.drag_moving && !sbar.b_is_dragging) {
             var item = this.tree[ix],
-                mode = x < Math.round(ui.pad * item.tr) + ui.symbol_w + ui.margin ? 0 : this.check_ix(item, x, y, false) ? 1 : 2,
+                mode = ui.node_sz > 0 && x < Math.round(ui.pad * item.tr) + ui.symbol_w + ui.margin ? 0 : this.check_ix(item, x, y, false) ? 1 : 2,
                 xp = item.child.length > 0 ? 0 : 1;
             switch (mode) {
                 case 0:
@@ -2988,7 +2993,7 @@ function populate() {
         if (ix != -1) {
             m_i = ix;
 			try{
-				hover_node = x < Math.round(ui.pad * this.tree[ix].tr) + ui.symbol_w + ui.margin;
+				hover_node = ui.node_sz > 0 && x < Math.round(ui.pad * this.tree[ix].tr) + ui.symbol_w + ui.margin;
 			} catch(e){hover_node = false;}
             get_pos = ix;
             if (p.tooltip && typeof this.tree[ix] !== "undefined"  && tt_id != ix && Math.round(ui.pad * this.tree[ix].tr + ui.margin) + (ui.node_style==0 && this.tree[ix].track ? 0 : ui.symbol_w) + this.tree[ix].w > ui.w - p.r_mg && !(sbar.hover || sbar.b_is_dragging) && !hover_node) {
