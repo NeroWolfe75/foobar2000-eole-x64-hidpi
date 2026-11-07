@@ -3985,28 +3985,19 @@ oScrollbar = function(parentObjectName) {
         // draw cursor
         this.buttons[browserScroll.ButtonType.cursor].draw(gr, this.x, this.cursorPos, 255);
     }
-	this.get_h_tot = function(){
-		if(g_showlist.idx>-1) {
-			if((window.Height-brw.headerBarHeight)%brw.rowHeight<colors.fading_bottom_height*0.50){
-				return brw.rowHeight*brw.rowsCount + g_showlist.h - g_showlist.h%brw.rowHeight + brw.rowHeight;
-			} else {
-				if(g_showlist.h%brw.rowHeight<20)
-					return brw.rowHeight*brw.rowsCount + g_showlist.h - g_showlist.h%brw.rowHeight;
-				else
-					return brw.rowHeight*brw.rowsCount + g_showlist.h
-			}
-		} else {
-			if((window.Height-brw.headerBarHeight)%brw.rowHeight<colors.fading_bottom_height*0.60){
-				return brw.rowHeight*brw.rowsCount + brw.rowHeight;
-			} else {
-				return brw.rowHeight*brw.rowsCount;
-			}
-		}
-	}
-	this.get_h_vis = function(){
-		return brw.totalRowsVis*brw.rowHeight;
-		//return window.Height-brw.headerBarHeight -brw.y;
-	}
+    this.get_h_tot = function() {
+        if (!brw.rowsCount) return 0;
+        var lastBottom = brw.rowsCount * brw.rowHeight;
+        if (!properties.CoverGridNoText) {
+            var captionBottom = (brw.rowsCount - 1) * brw.rowHeight + brw.marginTop + brw.CoverMarginTop + brw.coverRealWith + 6 + (brw.firstRowHeight || 0) + 2 + (brw.secondRowHeight || 0);
+            lastBottom = Math.max(lastBottom, captionBottom);
+        }
+        return lastBottom + (g_showlist.idx > -1 ? g_showlist.h : 0);
+    }
+    this.get_h_vis = function() {
+        // The bottom gradient covers the end of the list, including its captions.
+        return Math.max(0, window.Height - brw.y - colors.fading_bottom_height);
+    }
 	this.check_scroll = function(scroll_to_check){
 		h_vis = this.get_h_vis();
 		h_tot = this.get_h_tot();
@@ -4226,7 +4217,9 @@ oScrollbar = function(parentObjectName) {
 					scroll = scroll - scroll%brw.rowHeight;
 				else scroll = scroll + (brw.rowHeight-scroll%brw.rowHeight);*/
 
-				if(g_showlist.y<0 && g_showlist.idx>-1) {
+				if (scroll >= this.check_scroll(Infinity)) {
+                    scroll = this.check_scroll(Infinity);
+                } else if(g_showlist.y<0 && g_showlist.idx>-1) {
 					if(((scroll-g_showlist.h)%brw.rowHeight)/brw.rowHeight<0.5)
 						scroll = scroll - (scroll-g_showlist.h)%brw.rowHeight;
 					else
