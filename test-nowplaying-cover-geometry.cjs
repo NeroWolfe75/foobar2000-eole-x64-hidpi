@@ -1,6 +1,6 @@
 ﻿const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');const s=fs.readFileSync('themes/eole/js/WSHnowplaying.js','utf8');
 function fn(n){const a=s.indexOf('function '+n+'(');return s.slice(a,s.indexOf('\n}',a)+2);}
-let scale=1,plays=0,rates=0;const gr={CalcTextHeight:(t,f)=>f.Size*1.4};
+let scale=1,plays=0,rates=0;const gr={CalcTextWidth:(t,f)=>t.length*f.Size,CalcTextHeight:(t,f)=>f.Size*1.4};
 const c=vm.createContext({EoleScaling:{scale:n=>Math.round(n*scale)},colors:{},properties:{showRating:true,doubleRowText:true},nowPlayingFonts:{},trackinfostext_state:{isActive:()=>true},g_infos:{metadb:{},txt_line1:'Title',txt_line2:'Album',txt_line3:'FLAC',show_info:true,setSize(){}},TextBtn_info:{setSize(){}},rbutton:Array.from({length:6},()=>({MouseUp(){rates++}})),gdi:{CreateImage:()=>({GetGraphics:()=>gr,ReleaseGraphics(){}})},calculate_visu_margin_left(){},window:{},g_resizing:{on_mouse(){}},ButtonStates:{hide:0},g_cover:{isHover:true,setSize(w,h){this.w=w;this.h=h;this.calls=(this.calls||0)+1}},cur_btn:{state:1,onClick(){plays++}},g_dble_click:false});
 vm.runInContext(s.slice(0,s.indexOf('// Panel-local text fonts')),c);vm.runInContext(fn('on_size')+fn('on_mouse_lbtn_up')+fn('on_mouse_lbtn_down')+fn('on_mouse_lbtn_dblclk'),c);
 function size(w,h){c.nowPlayingFonts={italicplus5:{Size:17*scale},min1:{Size:11*scale},min2:{Size:10*scale}};c.on_size(w,h);return [c.g_cover.w,c.g_cover.h,JSON.stringify(c.nowPlayingLayout)];}

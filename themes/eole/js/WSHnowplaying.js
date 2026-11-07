@@ -1,3 +1,25 @@
+function measureNowPlayingTooltipRows(gr, infos, rows) {
+    infos.line1_width = infos.line2_width = infos.line3_width = -1;
+    infos.tooltip_line1 = infos.tooltip_line2 = infos.tooltip_line3 = false;
+    infos.tooltipRows = rows.map(function(row,index) {
+        var width=gr.CalcTextWidth(row.text,row.font), overflow=row.w>0 && width>row.w;
+        infos['line'+(index+1)+'_width']=width;
+        infos['tooltip_line'+(index+1)]=overflow;
+        return {x:row.x,y:row.y,w:row.w,h:row.h,text:row.text,overflow:overflow};
+    });
+}
+function updateNowPlayingTextTooltip(infos,x,y) {
+    var row=(infos.metadb && infos.tooltipRows || []).find(function(r) { return r.w>0 && r.h>0 && x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h; });
+    infos.isHover=!!row;
+    var text=row && row.overflow ? row.text : '';
+    if(text && (!infos.tooltip_activated || infos.tooltipText!==text)) {
+        if(infos.tooltip_activated) g_tooltip.Deactivate();
+        infos.tooltip_activated=true;infos.tooltipText=text;
+        g_tooltip.ActivateDelay(text,x+10,y+20,globalProperties.tooltip_button_delay,1200,false,'trackinfos');
+    } else if(!text && infos.tooltip_activated) {
+        infos.tooltip_activated=false;infos.tooltipText='';g_tooltip.Deactivate();
+    }
+}
 function ratingButtonAt(x,y) {
     if (!g_infos.metadb || !trackinfostext_state.isActive()) return -1;
     for(var i=0;i<rbutton.length;i++) {
@@ -42,6 +64,8 @@ function updateNowPlayingLayout(gr) {
         if(r){button.x=r.x;button.y=r.y;button.width=r.w;button.height=r.h;}
     });
     g_infos.setSize(ww,nowPlayingLayout.height);
+    measureNowPlayingTooltipRows(gr,g_infos,g_infos.metadb ? nowPlayingLayout.rows : []);
+    if(typeof g_infos.tooltipX === 'number') updateNowPlayingTextTooltip(g_infos,g_infos.tooltipX,g_infos.tooltipY);
     TextBtn_info.setSize(0,wh-nowPlayingLayout.height,ww,nowPlayingLayout.height);
     var coverKey = [ww,nowPlayingLayout.coverHeight,trackinfostext_state.isActive(),properties.showRating,properties.coverNoPadding].join(':');
     if(g_cover.layoutKey !== coverKey) {
@@ -65,6 +89,7 @@ function updateNowPlayingFonts() {
 }
 function invalidateNowPlayingText() {
     if (typeof g_infos === 'undefined' || !g_infos) return;
+    g_infos.tooltipRows = [];
     g_infos.line1_width = g_infos.line2_width = g_infos.line3_width = -1;
     g_infos.tooltip_line1 = g_infos.tooltip_line2 = g_infos.tooltip_line3 = false;
 }
@@ -1445,7 +1470,8 @@ function oInfos() {
 	this.x = 0;
 	this.y = 0;
 	this.txt_line1 = this.txt_line2 = this.txt_line3 = "";
-	this.line1_width = this.line2_width = this.line3_width = -1;
+	this.tooltipRows = [];
+		this.line1_width = this.line2_width = this.line3_width = -1;
 	this.tooltip_line1 = this.tooltip_line2 = this.tooltip_line3 = false;
 	this.filler = false;
 	this.padding = Array(10,15,0,15);
@@ -1563,6 +1589,7 @@ function oInfos() {
 		this.txt_line1 = row1;
 		this.txt_line2 = row2;
 		this.txt_line3 = row3;
+		this.tooltipRows = [];
 		this.line1_width = this.line2_width = this.line3_width = -1;
 		this.tooltip_line1 = this.tooltip_line2 = this.tooltip_line3 = false;
 		this.album_infos = album_infos;
@@ -1583,6 +1610,7 @@ function oInfos() {
 	};
 	this.cycle_infos = function() {
 		this.show_info = !this.show_info;
+        this.tooltipRows = [];
         this.line2_width = -1;
         this.tooltip_line2 = false;
 		window.RepaintRect(this.x, rbutton[0].height +10, ww-this.padding[1]-this.padding[3], this.h);
@@ -1602,11 +1630,10 @@ function oInfos() {
 		this.txt_width = this.w-this.padding[1]-this.padding[3];
 		this.tooltipVisibility();
     };
-	this.tooltipVisibility = function(){
-		this.tooltip_line1 = (this.line1_width>0 && this.line1_width<this.txt_width);
-		this.tooltip_line2 = (this.line2_width>0 && this.line2_width<this.txt_width);
-		this.tooltip_line3 = (this.line3_width>0 && properties.doubleRowText && this.txt_line3 !="" && this.line3_width<this.txt_width);
-	}
+    this.tooltipVisibility = function() {
+        // Measurements are refreshed from the actual layout after setSize.
+    };
+
     this.draw = function(gr, x, y) {
         if (!this.metadb || !nowPlayingLayout) return;
         this.y = wh-nowPlayingLayout.height;
@@ -1630,22 +1657,12 @@ function oInfos() {
 				this.down_x = x;
 				this.down_y = y;
 			break;
-			case 'move':
-				if(x>this.x && x<this.x+this.w && y>this.y + rbutton[0].height + (properties.doubleRowText?0:2) && y<this.y+this.h){
-					this.isHover = true;
-					if(this.tooltip_line1 || this.tooltip_line2 || this.tooltip_line3){
-						this.tooltip_activated = true;
-						g_tooltip.ActivateDelay(this.txt_line1+"\n"+this.txt_line2+"\n"+this.txt_line3, x+10, y+20, globalProperties.tooltip_button_delay, 1200, false, "trackinfos");
-					} else if(this.tooltip_activated){
-						this.tooltip_activated = false;
-						g_tooltip.Deactivate();
-					}
-				} else if(this.tooltip_activated){
-					this.tooltip_activated = false;
-					g_tooltip.Deactivate();
-				}
-			break;
+            case 'move':
+                this.tooltipX=x;this.tooltipY=y;
+                updateNowPlayingTextTooltip(this,x,y);
+            break;
 			case 'leave':
+                this.tooltipX=this.tooltipY=undefined;
 				if(this.isHover){
 					this.isHover = false;
 				}
