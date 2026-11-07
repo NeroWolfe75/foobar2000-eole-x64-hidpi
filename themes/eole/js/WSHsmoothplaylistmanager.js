@@ -1,3 +1,18 @@
+function playlistManagerHeaderBounds(gr, width, box, counter) {
+    var x = cFilterBox.x + managerPx(Math.round(22*g_zoom_percent/100)) + managerPx(7);
+    var end = Math.max(x,width-managerPx(12)), available = end-x, gap=managerPx(8);
+    var titleWidth = gr.CalcTextWidth(box.empty_text,box.font_empty);
+    var minimumTitle = Math.min(titleWidth,gr.CalcTextWidth('Play?',box.font_empty));
+    var countWidth = gr.CalcTextWidth(String(counter),managerFonts.min1);
+    var show = !box.edit && box.text.length===0 && countWidth+gap+minimumTitle<=available;
+    return {titleX:x,titleWidth:Math.max(0,Math.min(box.w,show?available-countWidth-gap:available)),
+        counterX:end-countWidth,counterWidth:countWidth,showCounter:show};
+}
+function drawPlaylistManagerCounter(gr,width,box,counter) {
+    var bounds=playlistManagerHeaderBounds(gr,width,box,counter);
+    if(bounds.showCounter) gr.GdiDrawText(counter,managerFonts.min1,colors.faded_txt,bounds.counterX,properties.headerBarPaddingTop,bounds.counterWidth,properties.headerBarHeight-properties.headerBarPaddingTop,DT_RIGHT | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+    return bounds;
+}
 // Local CUI typography; shared fonts and tooltip keep their original sizes.
 var managerFonts = {}, managerFontSize = 12;
 function updateManagerFonts() {
@@ -287,7 +302,7 @@ oFilterBox = function() {
 
     this.getImages = function() {
 		var gb;
-        var w = managerPx(Math.round(18 * g_zoom_percent / 100));
+        var w = Math.round(18 * g_zoom_percent / 100);
 
 		if(properties.darklayout){
 			this.images.search_icon = gdi.Image(theme_img_path + "\\icons\\white\\search_icon.png");
@@ -321,6 +336,7 @@ oFilterBox = function() {
             gb.SetSmoothingMode(0);
         this.images.resetIcon_dn.ReleaseGraphics(gb);
 
+        ["resetIcon_off", "resetIcon_ov", "resetIcon_dn"].forEach(function(key) { this.images[key] = managerImage(this.images[key]); }, this);
         this.reset_bt = new button(this.images.resetIcon_off, this.images.resetIcon_ov, this.images.resetIcon_dn,"reset_bt","Reset filter");
 	};
 	this.getImages();
@@ -365,7 +381,10 @@ oFilterBox = function() {
 			this.search_bt.draw(gr, bx, by+Math.round((this.inputbox.h-this.search_bt.h)/2), 255);
 			//gr.DrawImage(this.images.search_icon, bx, by+Math.round(this.inputbox.h/2-this.images.search_icon.Height/2), this.images.search_icon.Width, this.images.search_icon.Height, 0, 0, this.images.search_icon.Width, this.images.search_icon.Height, 0, 255);
         };
-		this.inputbox.draw(gr, bx+managerPx(Math.round(22 * g_zoom_percent / 100))+managerPx(7), by, 0, 0);
+        var savedWidth = this.inputbox.w;
+        if(this.headerTextBounds && !this.inputbox.edit && !this.inputbox.text.length) this.inputbox.w=this.headerTextBounds.titleWidth;
+        this.inputbox.draw(gr, bx+managerPx(Math.round(22 * g_zoom_percent / 100))+managerPx(7), by, 0, 0);
+        this.inputbox.w=savedWidth;
     };
 
     this.on_mouse = function(event, x, y, delta) {
@@ -1276,16 +1295,7 @@ oBrowser = function(name) {
                 gr.FillSolidRect(this.x, 0, this.w - this.x -1, properties.headerBarHeight, colors.headerbar_bg);
                 gr.FillSolidRect(this.x, properties.headerBarHeight, this.w - this.x -1, 1, colors.headerbar_line);
 
-				if(g_filterbox.inputbox.text.length==0) {
-					if(g_filterbox.empty_txt_width < 0) g_filterbox.empty_txt_width = gr.CalcTextWidth(g_filterbox.inputbox.empty_text, g_filterbox.inputbox.font_empty);
-					var text_width = gr.CalcTextWidth(boxText,managerFonts.plus1)
-					var tx = cFilterBox.x + g_filterbox.empty_txt_width;
-
-					var tw = this.w - tx - managerPx(12);
-					try {
-						gr.GdiDrawText(boxText, managerFonts.min1, colors.faded_txt, tx, properties.headerBarPaddingTop, tw, properties.headerBarHeight-properties.headerBarPaddingTop, DT_RIGHT | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
-					} catch(e) {console.log(e)};
-				}
+                g_filterbox.headerTextBounds = drawPlaylistManagerCounter(gr,this.w,g_filterbox.inputbox,boxText);
 				if(properties.showFilterBox && g_filterbox) {
 					if(g_filterbox.inputbox.visible) {
 						g_filterbox.draw(gr, cFilterBox.x, Math.round(properties.headerBarHeight/2-cFilterBox.h/2)-2);
