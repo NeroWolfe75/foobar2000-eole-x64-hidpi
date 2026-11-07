@@ -3,6 +3,8 @@ const source=fs.readFileSync('themes/eole/js/WSHfilter.js','utf8');
 let factor=1;
 const c=vm.createContext({cScrollBar:{activeWidth:20},EoleScaling:{scale:n=>Math.round(n*factor),getFactor:()=>factor},g_zoom_percent:100,g_fsize:23,properties:{first_item_top_margin:0}});
 vm.runInContext(source.slice(0,source.indexOf('\n}',source.indexOf('function refreshFiltersScale'))+2),c);
+c.filterFontSize=23;
+c.updateFilterFonts=()=>{};
 const rows=Array.from({length:1000},(_,i)=>({selected:i===30}));
 const b={x:0,y:80,w:600,h:400,marginLR:0,rowHeight:34,thumbnailWidth:600,totalColumns:1,groups:rows};
 for (const dpi of [96,192]) for(const mode of ['auto',100,125,150,175,200,100,'auto',100]) {
@@ -25,7 +27,8 @@ for (const dpi of [96,192]) for(const mode of ['auto',100,125,150,175,200,100,'a
 let populate=0,notifies=0;
 c.brw=b;b.scrollbar={on_mouse(){},updateScrollbar(){},setCursorButton(){}};
 c.scroll_=c.scroll=30*b.rowHeight;
-c.g_filterbox={inputbox:{text:'Bach',offset:2}};
+b.onFontChanged=()=>{};
+c.g_filterbox={onFontChanged(){},inputbox:{text:'Bach',offset:2}};
 c.g_tagswitcherbar={getImages(){},default_height:40};c.g_resizing={};
 c.get_metrics=()=>{b.rowHeight=c.filterRowHeight(34)};
 c.setButtons=c.get_images=()=>{};c.on_size=()=>{};c.check_scroll=n=>Math.max(0,n);
