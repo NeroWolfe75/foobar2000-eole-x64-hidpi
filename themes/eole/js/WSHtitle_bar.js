@@ -625,7 +625,7 @@ function build_buttons(){
 			}, false,false,images.lyrics_img,images.lyrics_img,4, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			NowPlaying: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "nowplaying", "Hide/show right sidebar", function () {
 				toggleNowPlayingState();
-			}, false, false,images.nowplaying_off_icon,images.nowplaying_off_icon,-1, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
+			}, false, false,(getNowPlayingState()==1?images.nowplaying_on_icon:images.nowplaying_off_icon),(getNowPlayingState()==1?images.nowplaying_on_icon:images.nowplaying_off_icon),-1, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
 			ConfigLayout: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "Configlayout", "Configure Layout", function () {
 				draw_layout_menu(this.x+this.w,this.y+this.h-1);
 			}, false, false,images.config_layout_img,images.config_layout_img,-1, false, false, true,(compact_titlebar.isEqual(2)?titleFonts.plus1:titleFonts.normal)),
@@ -641,7 +641,7 @@ function build_buttons(){
 						trigger_refresh_PSS = false;
 					}, 100);*/
 				}
-			}, false, false,images.nowplaying_off_icon,images.nowplaying_off_icon,-1, false, false, true),
+			}, false, false,(getTrackInfosState()>=1?images.trackinfos_off:images.trackinfos_on),(getTrackInfosState()>=1?images.trackinfos_off:images.trackinfos_on),-1, false, false, true),
 			Lightswitch: new JSButton(-titlePx(38), btn.top_m, btn.width_small_btns, btn.height, "", "lightswitch", "Dark/light switch"+"\n"+"(double click to switch globally)", false, function () {
 				previous_darkvalue = properties.darklayout;				
 				Lightswitch();
