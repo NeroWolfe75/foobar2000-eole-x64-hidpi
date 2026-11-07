@@ -1,3 +1,31 @@
+// Local CUI typography adapter; existing panel geometry remains independent.
+var playlistHeaderFonts = {};
+function updatePlaylistHeaderFonts() {
+    get_font();
+    var dpi = Number(window.DPI), ratio = 1, source = null;
+    if (g_instancetype === 0 && isFinite(dpi) && dpi > 0) {
+        try { source = window.GetFontCUI(FontTypeCUI.items); } catch (e) {}
+        if (source && isFinite(source.Size) && source.Size > 0) ratio = EoleScaling.getFactor() / (dpi / 96);
+    }
+    ['italic','italicplus2'].forEach(function(key) {
+        var font = g_font[key];
+        playlistHeaderFonts[key] = ratio === 1 ? font : gdi.Font(font.Name, Math.max(1,font.Size * ratio), font.Style);
+    });
+}
+function invalidatePlaylistHeaderText() {
+    if (typeof g_pinfo !== 'undefined' && g_pinfo) g_pinfo.items_width = g_pinfo.main_txt_width = -1;
+}
+function on_font_changed() {
+    updatePlaylistHeaderFonts();
+    invalidatePlaylistHeaderText();
+    window.Repaint();
+}
+function playlistHeaderTextBounds(width, left, mainWidth, rightMargin, itemsWidth) {
+    var end = Math.max(0, width-rightMargin);
+    left = Math.min(left,end);
+    var start = Math.max(left,end-itemsWidth);
+    return {main:Math.max(0,Math.min(mainWidth,start-left-EoleScaling.scale(6))),counterX:start,counterWidth:Math.max(0,end-start)};
+}
 var properties = {
 	panelName: 'WSHplaylistheader',
 	darklayout: window.GetProperty("_DISPLAY: Dark layout", false),
@@ -868,10 +896,10 @@ function on_paint(gr) {
 	gr.FillSolidRect(0, wh-1, ww, 1, colors.headerbar_line);
 
 	if(g_pinfo.items_width < 0) {
-		g_pinfo.items_width = gr.CalcTextWidth(`${g_pinfo.time_txt} ${g_pinfo.items_txt}`, g_font.italic);
+		g_pinfo.items_width = gr.CalcTextWidth(g_pinfo.time_txt+((g_pinfo.time_txt !== "") ? ", " : "") + g_pinfo.items_txt, playlistHeaderFonts.italic);
 	}
 	if(g_pinfo.main_txt_width < 0) {
-		g_pinfo.main_txt_width = gr.CalcTextWidth(g_pinfo.main_txt, g_font.italicplus2);
+		g_pinfo.main_txt_width = gr.CalcTextWidth(g_pinfo.main_txt, playlistHeaderFonts.italicplus2);
 	}
 
 	if (properties.displayToggleBtns) {
@@ -882,9 +910,10 @@ function on_paint(gr) {
 		time_txt_right_margin = EoleScaling.scale(115);
 	}
 
-    main_txt_space = Math.max(0, main_txt_space);
-	gr.GdiDrawText(g_pinfo.main_txt, g_font.italicplus2, colors.normal_txt, margin_left, EoleScaling.scale(1), main_txt_space, Math.max(0, wh - EoleScaling.scale(2)), DT_VCENTER | DT_END_ELLIPSIS | DT_CALCRECT | DT_NOPREFIX);
-	gr.GdiDrawText(g_pinfo.time_txt+((g_pinfo.time_txt !== "") ? ", " : "") + g_pinfo.items_txt, g_font.italic, colors.faded_txt, EoleScaling.scale(53), 0, Math.max(0, ww - time_txt_right_margin), wh, DT_VCENTER | DT_END_ELLIPSIS | DT_RIGHT | DT_CALCRECT | DT_NOPREFIX);
+    var textBounds = playlistHeaderTextBounds(ww,margin_left,main_txt_space,time_txt_right_margin,g_pinfo.items_width);
+    main_txt_space = textBounds.main;
+	gr.GdiDrawText(g_pinfo.main_txt, playlistHeaderFonts.italicplus2, colors.normal_txt, margin_left, EoleScaling.scale(1), main_txt_space, Math.max(0, wh - EoleScaling.scale(2)), DT_VCENTER | DT_END_ELLIPSIS | DT_CALCRECT | DT_NOPREFIX);
+	gr.GdiDrawText(g_pinfo.time_txt+((g_pinfo.time_txt !== "") ? ", " : "") + g_pinfo.items_txt, playlistHeaderFonts.italic, colors.faded_txt, textBounds.counterX, 0, textBounds.counterWidth, wh, DT_VCENTER | DT_END_ELLIPSIS | DT_RIGHT | DT_CALCRECT | DT_NOPREFIX);
 
 	showTitleTooltip = (g_pinfo.main_txt_width >  main_txt_space);
 
@@ -1033,6 +1062,7 @@ function on_mouse_lbtn_dblclk(x,y){
 var returnGenre_Timer=false;
 function on_notify_data(name, info) {
     if (EoleScaling.onNotify(name, info)) {
+        on_font_changed();
         on_mouse_leave();
         cur_btn_down = null;
         on_size(window.Width, window.Height);
@@ -1051,7 +1081,7 @@ function on_notify_data(name, info) {
 		case "set_font":
 			globalProperties.fontAdjustement = info;
 			window.SetProperty("GLOBAL Font Adjustement", globalProperties.fontAdjustement),
-			get_font();
+			on_font_changed();
 			window.Repaint();
 		break;
 		case "nowplayinglib_state":
@@ -1119,7 +1149,7 @@ function on_notify_data(name, info) {
     };
 };
 function on_init(){
-    get_font();
+    updatePlaylistHeaderFonts();
 	g_cursor = new oCursor();
 	g_tooltip = new oTooltip();
 	g_pinfo = new playlistInfo();
