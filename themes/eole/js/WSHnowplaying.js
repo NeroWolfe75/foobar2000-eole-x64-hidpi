@@ -1,3 +1,79 @@
+function ratingButtonAt(x,y) {
+    if (!g_infos.metadb || !trackinfostext_state.isActive()) return -1;
+    for(var i=0;i<rbutton.length;i++) {
+        var b=rbutton[i];
+        if(b.visible && x>=b.x && x<b.x+b.width && y>=b.y && y<b.y+b.height) return i;
+    }
+    return -1;
+}
+// Physical GDI heights feed one layout shared by paint and rating hit-testing.
+var nowPlayingLayout = null;
+function calculateNowPlayingLayout(gr, w, h, infos) {
+    w = Math.max(0,w); h = Math.max(0,h);
+    var px = function(n) { return EoleScaling.scale(n); }, gap = px(3), pad = px(5);
+    var width = Math.max(0,w-2*pad), budget = Math.max(0,h-Math.min(w,h/2));
+    var rows = [
+        {text:infos.txt_line1 || '',font:nowPlayingFonts.italicplus5,color:colors.normal_txt},
+        {text:((infos.txt_line2 && infos.show_info) || properties.doubleRowText) ? infos.txt_line2 : infos.txt_line3,font:nowPlayingFonts.min1,color:colors.faded_txt}
+    ];
+    if (properties.doubleRowText && infos.txt_line2 && infos.txt_line3) rows.push({text:infos.txt_line3,font:nowPlayingFonts.min2,color:colors.faded_txt});
+    rows = rows.filter(function(row) { return !!row.text; });
+    rows.forEach(function(row) { row.h = Math.ceil(gr.CalcTextHeight('WcLrego9',row.font)); });
+    var star = Math.max(1,Math.min(px(20),Math.floor(width/5))), rating = properties.showRating && infos.metadb;
+    function needed() { return pad*2 + (rating?star+gap:0) + rows.reduce(function(sum,row) { return sum+row.h+gap; },0); }
+    while(rows.length>1 && needed()>budget) rows.pop();
+    if(needed()>budget) rating=false;
+    if(needed()>budget) rows=[];
+    var height = Math.min(h,rows.length || rating ? needed() : 0), y = h-height+pad;
+    var rects=[], stars=[];
+    if(rating) {
+        var spacing=Math.min(px(10),Math.max(0,(width-5*star)/4)), left=(w-(5*star+4*spacing))/2;
+        for(var i=0;i<6;i++) stars.push({x:left+(i-1)*(star+spacing),y:y,w:star,h:star,visible:true});
+        y+=star+gap;
+    }
+    rows.forEach(function(row) { rects.push({x:pad,y:y,w:width,h:row.h,text:row.text,font:row.font,color:row.color}); y+=row.h+gap; });
+    return {height:height,coverHeight:Math.max(1,h-height),rows:rects,stars:stars};
+}
+function updateNowPlayingLayout(gr) {
+    nowPlayingLayout = calculateNowPlayingLayout(gr,ww,wh,g_infos);
+    if (!trackinfostext_state.isActive()) nowPlayingLayout = {height:0,coverHeight:Math.max(1,wh),rows:[],stars:[]};
+    rbutton.forEach(function(button,i) {
+        var r=nowPlayingLayout.stars[i];button.visible=!!r;
+        if(r){button.x=r.x;button.y=r.y;button.width=r.w;button.height=r.h;}
+    });
+    g_infos.setSize(ww,nowPlayingLayout.height);
+    TextBtn_info.setSize(0,wh-nowPlayingLayout.height,ww,nowPlayingLayout.height);
+    var coverKey = [ww,nowPlayingLayout.coverHeight,trackinfostext_state.isActive(),properties.showRating,properties.coverNoPadding].join(':');
+    if(g_cover.layoutKey !== coverKey) {
+        g_cover.layoutKey=coverKey;
+        g_cover.setSize(ww,nowPlayingLayout.coverHeight);
+    }
+}
+// Panel-local text fonts; rating, artwork and geometry retain their original metrics.
+var nowPlayingFonts = {};
+function updateNowPlayingFonts() {
+    get_font();
+    var dpi = Number(window.DPI), ratio = 1, source = null;
+    if (g_instancetype === 0 && isFinite(dpi) && dpi > 0) {
+        try { source = window.GetFontCUI(FontTypeCUI.items); } catch (e) {}
+        if (source && isFinite(source.Size) && source.Size > 0) ratio = EoleScaling.getFactor() / (dpi / 96);
+    }
+    ['italicplus5','min1','min2'].forEach(function(key) {
+        var font = g_font[key];
+        nowPlayingFonts[key] = ratio === 1 ? font : gdi.Font(font.Name, Math.max(1,font.Size * ratio), font.Style);
+    });
+}
+function invalidateNowPlayingText() {
+    if (typeof g_infos === 'undefined' || !g_infos) return;
+    g_infos.line1_width = g_infos.line2_width = g_infos.line3_width = -1;
+    g_infos.tooltip_line1 = g_infos.tooltip_line2 = g_infos.tooltip_line3 = false;
+}
+function refreshNowPlayingTypography() {
+    updateNowPlayingFonts();
+    invalidateNowPlayingText();
+    if(typeof g_cover !== 'undefined' && g_cover && typeof TextBtn_info !== 'undefined') on_size(window.Width,window.Height);
+    window.Repaint();
+}
 var colors = {};
 var properties = {
 	panelName: 'WSHcoverpanel',
@@ -335,6 +411,7 @@ function on_paint(gr) {
 			g_cover.setArtwork(img_blank_cover,true,true)
 		}
 	}
+	updateNowPlayingLayout(gr);
 	setButtonStates();
 	g_cover.draw(gr,0,0);
 	
@@ -357,29 +434,18 @@ function on_size(w, h) {
     ww = w;
     wh = h;
 	calculate_visu_margin_left();
-	g_cover.setSize(ww,wh-(trackinfostext_state.isActive()?track_infos_height+(properties.showRating?rating_height:0):0));
-
-	g_infos.setSize(w,track_infos_height+(properties.showRating?rating_height:0));
-
-	rating_spacing = Math.min(10, (ww-imgw*5) / 5);
-
-	// set wallpaper
-	if(properties.showwallpaper){
-		g_wallpaperImg = setWallpaperImg(globalProperties.default_wallpaper, fb.GetNowPlaying());
-	} else update_wallpaper = true;
-
-	var img_rating_w = imgw * 5 + rating_spacing * 4;
-	rating_x = (ww - img_rating_w) / 2;
-	for(var i = 0; i < rbutton.length; i++){
-		index=i-1;
-		rbutton[i].setx(rating_x + imgw * index + rating_spacing * index);
-	}
-	TextBtn_info.setSize(0, wh-track_infos_height-rating_height, ww, track_infos_height+rating_height);
+    var image = gdi.CreateImage(1,1), gr = image.GetGraphics();
+    updateNowPlayingLayout(gr);
+    image.ReleaseGraphics(gr);
+    if(properties.showwallpaper) g_wallpaperImg = setWallpaperImg(globalProperties.default_wallpaper,fb.GetNowPlaying());
+    else update_wallpaper = true;
 }
 
 function on_mouse_lbtn_up(x, y, m) {
     g_down = false;
 	g_resizing.on_mouse("lbtn_up", x, y, m);
+    var ratingButton = ratingButtonAt(x,y);
+    if(ratingButton >= 0) { cur_btn=null; rbutton[ratingButton].MouseUp(x,y,ratingButton+1); g_dble_click=false; return; }
     if (cur_btn && cur_btn.state!=ButtonStates.hide && !g_dble_click && g_cover.isHover) {
         cur_btn.onClick();
         window.Repaint();
@@ -390,6 +456,7 @@ function on_mouse_lbtn_up(x, y, m) {
     g_dble_click=false;
 }
 function on_mouse_lbtn_down(x, y, m) {
+	if(ratingButtonAt(x,y)>=0) { cur_btn=null;g_down=false;return; }
 	var isResizing = g_resizing.on_mouse("lbtn_down", x, y, m);
 	if(!isResizing){
 		g_down = true;
@@ -404,6 +471,7 @@ function on_mouse_lbtn_down(x, y, m) {
 }
 
 function on_mouse_lbtn_dblclk(x, y) {
+    if(ratingButtonAt(x,y)>=0) return;
     g_dble_click=true;
 	if(fb.IsPlaying) {
 		switch(true){
@@ -445,7 +513,8 @@ function on_mouse_move(x, y, m) {
 			rightplaylist_width.decrement(5);
 		}
 	} else {
-		g_cover.onMouse("move", x, y, m);
+		if(ratingButtonAt(x,y)>=0) { g_cover.onMouse("leave",-1,-1);cur_btn=null; }
+        else g_cover.onMouse("move", x, y, m);
 		g_infos.onMouse("move", x, y, m);
 		if(properties.showRating){
 			old_rating_hover_id = rating_hover_id;
@@ -764,27 +833,14 @@ oCover = function() {
 		//w = w - this.padding[1] - this.padding[3];
 		//h = h - this.padding[0] - this.padding[2];
 
-		if(globalProperties.keepProportion) {
-			if(this.artwork.Height>=this.artwork.Width) {
-				
-				this.resize_ratio = this.artwork.Width / this.artwork.Height;
-				//this.h = Math.min(h,w);
-			//	this.w = this.h * this.resize_ratio;
-				this.w_resized = this.h * this.resize_ratio;
-				this.h_resized = this.h;
-			} else {
-				this.resize_ratio = this.artwork.Height / this.artwork.Width;
-				//this.w = w;
-				//this.h = w * this.resize_ratio;
-				this.h_resized = h * this.resize_ratio;
-				this.w_resized = h;
-			}
-		} else {
-			this.w = h;
-			this.h = h;
-			this.w_resized = h;
-			this.h_resized = h;
-		}
+        w = Math.max(1,w); h = Math.max(1,h);
+        if(globalProperties.keepProportion) {
+            var ratio = Math.min(w / this.artwork.Width,h / this.artwork.Height);
+            this.w_resized = Math.max(1,Math.floor(this.artwork.Width*ratio));
+            this.h_resized = Math.max(1,Math.floor(this.artwork.Height*ratio));
+        } else {
+            this.w_resized = this.h_resized = Math.max(1,Math.floor(Math.min(w,h)));
+        }
 		this.artwork_resized = FormatCover(this.artwork,this.w_resized+2,this.h_resized+2,properties.rawBitmap);
 		this.resized = true;
 		this.mask_applied = false;
@@ -800,8 +856,8 @@ oCover = function() {
 			if(!properties.coverNoPadding) this.padding = this.padding_noinfos;
 			else this.padding = this.nopadding;
 		}
-		this.w = w - this.padding[1] - this.padding[3];
-		this.h = h - this.padding[0] - this.padding[2];		
+		this.w = Math.max(1,w - this.padding[1] - this.padding[3]);
+		this.h = Math.max(1,h - this.padding[0] - this.padding[2]);
 		if(this.isSetArtwork()) {
 			this.resize();
 		}
@@ -1005,7 +1061,7 @@ function on_layout_change() {
 	adaptButtons();
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { refreshNowPlayingTypography(); return; }
     switch(name) {
 		case "setGlobalParameter":
 			setGlobalParameter(info[0],info[1]);
@@ -1338,17 +1394,17 @@ function ButtonUI_R() {
 	}
 
 	this.Paint = function(gr, button_n, y) {
-		this.y = y;
+		if (!this.visible) return;
 		var rating_to_draw = (rating_hover_id!==false?rating_hover_id:g_infos.rating);
 		this.img = ((rating_to_draw - button_n) >= 0) ? img_rating_on : img_rating_off;
 		if(button_n!=1)
-		gr.DrawImage(this.img, this.x, this.y, this.width, this.height, 0, 0, this.width, this.height, 0);
+		gr.DrawImage(this.img, this.x, this.y, this.width, this.height, 0, 0, this.img.Width, this.img.Height, 0);
 	}
 
 	this.MouseMove = function(x, y, i) {
-		if (g_infos.metadb) {
+		if (this.visible && g_infos.metadb) {
 			var half_rating_space = Math.ceil(rating_spacing/2)+1;
-			if (x > this.x - half_rating_space && x < this.x + this.width + half_rating_space && y > this.y && y < this.y + this.height) {
+			if (x >= this.x && x < this.x + this.width && y >= this.y && y < this.y + this.height) {
 				rating_hover_id = i;
 				if(g_cursor.getActiveZone()!="rating"+i) {
 					g_cursor.setCursor(IDC_HAND,"rating"+i);
@@ -1361,9 +1417,9 @@ function ButtonUI_R() {
 		return false;
 	}
 	this.MouseUp = function(x, y, i) {
-		if (g_infos.metadb) {
+		if (this.visible && g_infos.metadb) {
 			var half_rating_space = Math.ceil(rating_spacing/2)+1;
-			if (x > this.x - half_rating_space && x < this.x + this.width + half_rating_space && y > this.y && y < this.y + this.height) {
+			if (x >= this.x && x < this.x + this.width && y >= this.y && y < this.y + this.height) {
 				var derating_flag = (i == g_infos.rating ? true : false);
 				g_avoid_metadb_updated = true;
 				if (derating_flag) {
@@ -1527,6 +1583,8 @@ function oInfos() {
 	};
 	this.cycle_infos = function() {
 		this.show_info = !this.show_info;
+        this.line2_width = -1;
+        this.tooltip_line2 = false;
 		window.RepaintRect(this.x, rbutton[0].height +10, ww-this.padding[1]-this.padding[3], this.h);
 	};
     this.setTimerCycle = function() {
@@ -1549,40 +1607,15 @@ function oInfos() {
 		this.tooltip_line2 = (this.line2_width>0 && this.line2_width<this.txt_width);
 		this.tooltip_line3 = (this.line3_width>0 && properties.doubleRowText && this.txt_line3 !="" && this.line3_width<this.txt_width);
 	}
-	this.draw = function(gr, x, y) {
-		if(!this.metadb) return
-		this.y = y+track_infos_margin_top;
-
-		if (properties.showRating) {
-			for (var i = 1; i < rbutton.length + 1; i++) {
-				rbutton[i - 1].Paint(gr, i, y+9);
-			}
-			var text_y_adj = 18;
-		} else var text_y_adj = 2;
-
-		var double_row = (properties.doubleRowText && this.txt_line3 !="" && this.txt_line2 !="");
-
-		if(this.line1_width<0) {
-			this.line1_width = gr.CalcTextWidth(this.txt_line1, g_font.italicplus5);
-			this.tooltip_line1 = (this.line1_width>this.txt_width);
-		}
-		gr.GdiDrawText(this.txt_line1, g_font.italicplus5, colors.normal_txt, this.x, this.y + (properties.showRating ? rbutton[0].height-10 : 5) + text_y_adj + (double_row?0:2), this.txt_width, 34, DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
-
-		var line2 = ((this.txt_line2 !="" && this.show_info) || double_row) ? this.txt_line2 : this.txt_line3;
-		if(this.line2_width<0) {
-			this.line2_width = gr.CalcTextWidth(line2, g_font.min1);
-			this.tooltip_line2 = (this.line2_width>this.txt_width);
-		}
-		gr.GdiDrawText(line2, g_font.min1, colors.faded_txt, this.x, this.y+(double_row?29:37)+text_y_adj, this.txt_width, 30, DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
-
-		if(double_row) {
-			if(this.line3_width<0) {
-				this.line3_width = gr.CalcTextWidth(this.txt_line3, g_font.min2);
-				this.tooltip_line3 = (this.line3_width>this.txt_width);
-			}
-			gr.GdiDrawText(this.txt_line3, g_font.min2, colors.faded_txt, this.x, this.y+43+text_y_adj, this.txt_width, 30, DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
-		}
+    this.draw = function(gr, x, y) {
+        if (!this.metadb || !nowPlayingLayout) return;
+        this.y = wh-nowPlayingLayout.height;
+        if(nowPlayingLayout.stars.length) rbutton.forEach(function(button,i) { button.Paint(gr,i+1,button.y); });
+        nowPlayingLayout.rows.forEach(function(row) {
+            gr.GdiDrawText(row.text,row.font,row.color,row.x,row.y,row.w,row.h,DT_CENTER | DT_VCENTER | DT_CALCRECT | DT_NOPREFIX | DT_END_ELLIPSIS);
+        });
     };
+
     this.onMouse = function (state, x, y, m) {
 		switch(state){
 			case 'lbtn_down':
@@ -2059,7 +2092,7 @@ function get_colors(){
 	colors.btns = GetGrey(255);
 }
 function on_font_changed(){
-	get_font();
+	refreshNowPlayingTypography();
 }
 function get_images(){
 	if(properties.darklayout) {
@@ -2141,14 +2174,14 @@ function get_images(){
 		p2: Array(2,1,2,16,8,12,14,16,14,1)
 	}
 
-	img_rating_on = gdi.CreateImage(imgw, imgh);
+	img_rating_on = gdi.CreateImage(Math.ceil(imgw), Math.ceil(imgh));
 	gb = img_rating_on.GetGraphics();
 		gb.SetSmoothingMode(2);
 		gb.FillPolygon(colors.rating_icon_on, 0, pointArr.p1);
 		gb.SetSmoothingMode(0);
 	img_rating_on.ReleaseGraphics(gb);
 
-	img_rating_off = gdi.CreateImage(imgw, imgh);
+	img_rating_off = gdi.CreateImage(Math.ceil(imgw), Math.ceil(imgh));
 	gb = img_rating_off.GetGraphics();
 		gb.SetSmoothingMode(2);
 		gb.FillPolygon(colors.rating_icon_off, 0, pointArr.p1);
@@ -2188,7 +2221,7 @@ function on_init(){
 	get_colors();
 	get_images();
 	setButtons();
-	get_font();
+	updateNowPlayingFonts();
 	g_infos = new oInfos();
 	on_layout_change();
 	initbutton();
