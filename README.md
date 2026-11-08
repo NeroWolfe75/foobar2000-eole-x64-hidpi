@@ -56,6 +56,14 @@ That's it! Enjoy your music!
 
 - Most panels have a settings menu which can be accessed with a right click. You can also look for the hamburger (3 dots) menu icons. And if you want to get your hands dirty and edit a panel, press `SHIFT` when right clicking and click `Configure` to see which files contain the related scripts.
 
+## Biography font scaling
+
+Biography 1.4.2 keeps its own scaling. On the `NOW PLAYING` tab, Biography text size is configured separately from `Foobar` > `Skin settings` > `Interface scaling`.
+
+Right-click inside the Biography panel and choose `Options...` > `Panel Settings` > `Custom` > `Fonts`. Enable the checkbox for `Main`, enter the font as `Name,Size,Style`, then click `Apply` or `OK`.
+
+For example, `Segoe UI Semilight,26,0` selects Segoe UI Semilight at size 26 with regular style (`0`) for Windows at 200% scaling. This is an example, not a required value; choose a size that suits your display and preferences.
+
 ## Credits
 - [dima-lur](https://github.com/dima-lur): JSplitter, which powers most of this theme [foo_uie_jsplitter](https://github.com/dima-lur/jsplitter)
 - [TheQwertiest](https://github.com/TheQwertiest): original [foo_spider_monkey_panel](https://github.com/TheQwertiest/foo_spider_monkey_panel)
