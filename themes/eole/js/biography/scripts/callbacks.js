@@ -355,6 +355,9 @@ function on_notify_data(name, info) {
 		case 'bio_getImg':
 			img.grab(info ? true : false);
 			break;
+		case 'bio_artistPhotosPublished':
+			img.refreshArtistPhotos(info[0], info[1]);
+			break;
 		case 'bio_getText':
 			txt.grab();
 			break;
@@ -546,6 +549,7 @@ function on_playlists_changed() {
 }
 
 function on_script_unload() {
+	server.cancelArtistPhotos(true);
 	if ($.server) {
 		window.NotifyOthers(`bio_scriptUnload${ppt.serverName}`, 0);
 		timer.clear(timer.img);

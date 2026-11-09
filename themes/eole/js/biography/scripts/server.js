@@ -7,6 +7,9 @@ class Server {
 		this.album = '';
 		this.albumArtist = '';
 		this.artist = '';
+		this.photoJob = null;
+		this.photoHistory = new Map();
+		this.photoStopped = false;
 		this.artistMbid = {};
 		this.artistQid = {};
 		this.auto_corr = 1;
@@ -73,6 +76,11 @@ class Server {
 	}
 
 	// Methods
+
+	cancelArtistPhotos(unload) {
+		if (unload) this.photoStopped = true;
+		if (this.photoJob) this.photoJob.cancel(unload ? 'panel-unload' : 'artist-or-context-change');
+	}
 
 	checkNotFound() {
 		if (!$.file(this.notFound)) $.save(this.notFound, JSON.stringify([{
@@ -223,6 +231,7 @@ class Server {
 		const stndBio = !art.ix || art.ix + 1 > art.arr.length;
 		let artist_done = false;
 		let new_artist = stndBio ? name.artist(art.focus, true) : art.arr[art.ix].name;
+		if (new_artist !== this.artist) this.cancelArtistPhotos();
 		if (new_artist == this.artist && !force || new_artist == '') artist_done = true; else this.artist = new_artist;
 		
 		const album = name.album(art.focus, true);
@@ -275,11 +284,14 @@ class Server {
 					title: title
 				});
 
+				// Photo retries have their own cache/backoff gate; artist_done also covers track changes.
+				if (cfg.dlArtImg && new_artist) {
+					const dl_art = new DldArtImages;
+					dl_art.run(this.artist, force, art, stndBio, supCache);
+				} else {
+					this.cancelArtistPhotos(); if (!artist_done) timer.decelerating();
+				}
 				if (!artist_done) {
-					if (cfg.dlArtImg) {
-						const dl_art = new DldArtImages;
-						dl_art.run(this.artist, force, art, stndBio, supCache);
-					} else timer.decelerating();
 
 					if (cfg.lfmSim && stndBio) {
 						const fo_sim = !panel.isRadio(art.focus) ? panel.cleanPth(cfg.pth.foLfmSim, art.focus, 'server') : panel.cleanPth(cfg.remap.foLfmSim, art.focus, 'remap', this.artist, '', 1);
