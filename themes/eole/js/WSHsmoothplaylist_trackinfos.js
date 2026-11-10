@@ -15,6 +15,7 @@ function refreshSmoothGeometry() {
     get_images();
     brw.refreshThumbnails();
     scroll = scroll_ = check_scroll(anchor * properties.rowHeight);
+    if (brw.rowsCount > 0) brw.gettags(true);
     brw.scrollbar.updateScrollbar();
     brw.scrollbar.setCursorButton();
     window.Repaint();
@@ -769,8 +770,8 @@ oPlaylistManager = function(name) {
                 // get active item index at x,y coords...
                 this.activeIndex = -1;
                 if(this.ishover) {
-                    this.activeRow = Math.ceil((y - this.y - 10) / cPlaylistManager.rowHeight) - 1;
-                    this.activeIndex = Math.ceil((y - this.y - 10) / cPlaylistManager.rowHeight) + this.scroll - 1;
+                    this.activeRow = y < this.y + cPlaylistManager.topbarHeight ? 0 : Math.floor((y - this.y - cPlaylistManager.topbarHeight) / cPlaylistManager.rowHeight) + 1;
+                    this.activeIndex = this.activeRow + this.scroll;
 					if(this.activeIndex>this.playlists.length) {
 						this.activeIndex = this.activeRow = -1
 					}//this.playlists[i].y
@@ -3352,7 +3353,7 @@ oBrowser = function(name) {
        return tracks;
     };
     this._isHover = function(x, y) {
-        return (x > this.x && x < this.x + this.w && y > this.y && y < this.y + this.h);
+        return (x > this.x && x < this.x + this.w && y >= this.y && y < this.y + this.h);
     };
 
     this.dragndrop_check = function(x, y, rowId) {
@@ -3369,10 +3370,10 @@ oBrowser = function(name) {
         };
     };
     this.on_mouse = function(event, x, y) {
-        this.ishover = (x >= this.x && x <= this.x + this.w && y >= this.y && y <= this.y + this.h);
+        this.ishover = (x >= this.x && x <= this.x + this.w && y >= this.y && y < this.y + this.h);
         // get hover row index (mouse cursor hover)
-        if(y > this.y && y < this.y + this.h) {
-            this.activeRow = Math.ceil((y + scroll_ - this.y) / properties.rowHeight - 1);
+        if(y >= this.y && y < this.y + this.h) {
+            this.activeRow = Math.floor((y - Math.floor(this.y - scroll_)) / properties.rowHeight);
 			this.activeRowTooltip = this.activeRow;
             if(this.activeRow >= this.rows.length) {
 				this.activeRow = this.rows.length-1;
@@ -3380,7 +3381,7 @@ oBrowser = function(name) {
 			}
 			try{
 				if (this.activeRow > -1 && this.rows[this.activeRow].type == 99 && this.activeRow < this.rows.length) {
-					this.activeRow = Math.ceil((y - this.groups[this.rows[this.activeRow+1].albumId].group_height_fix + scroll_ - this.y) / properties.rowHeight - 1);
+                    this.activeRow = Math.floor((y - this.groups[this.rows[this.activeRow+1].albumId].group_height_fix - Math.floor(this.y - scroll_)) / properties.rowHeight);
 					this.activeRowTooltip = this.activeRow;
 				}
 			} catch(e){}
@@ -3917,8 +3918,8 @@ oBrowser = function(name) {
 			brw.showNowPlaying_trigger = false;
 		}
         // get hover row index (mouse cursor hover)
-        if(g_cursor.y > brw.y && g_cursor.y < brw.y + brw.h) {
-            brw.activeRow = Math.ceil((g_cursor.y + scroll_ - brw.y ) / properties.rowHeight - 1);
+        if(g_cursor.y >= brw.y && g_cursor.y < brw.y + brw.h) {
+            brw.activeRow = Math.floor((g_cursor.y - Math.floor(brw.y - scroll_)) / properties.rowHeight);
             if(brw.activeRow >= brw.rows.length) brw.activeRow = -1;
         } else {
             brw.activeRow = -1;
