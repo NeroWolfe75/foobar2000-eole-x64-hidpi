@@ -57,6 +57,33 @@ var g_dble_click = false;
 var animationStartTime = 0;
 var animationCounter = 0;
 var Pause_width = 34;
+function coverPx(value) { return EoleScaling.scale(value); }
+var coverButtonSources = {};
+var coverButtonFactor = null;
+function scaleCoverButton(image) {
+    if (!image || EoleScaling.getFactor() === 1) return image;
+    var w = coverPx(image.Width), h = coverPx(image.Height);
+    return isFinite(w) && isFinite(h) && w > 0 && h > 0 ? image.Resize(Math.round(w), Math.round(h), 2) : image;
+}
+function refreshCoverScale() {
+    if (coverButtonFactor !== EoleScaling.getFactor()) {
+        Object.keys(coverButtonSources).forEach(function(key) { images[key] = scaleCoverButton(coverButtonSources[key]); });
+        coverButtonFactor = EoleScaling.getFactor();
+    }
+    bar_margin = coverPx(4);
+    bar_width = coverPx(2);
+    height_bar_max = coverPx(20);
+    bar_height_min = coverPx(1);
+    Visualization_top_m = coverPx(10);
+    if (animationTimer) startAnimation();
+    else resetAnimation();
+    adaptButtons();
+    positionButtons();
+    calculate_visu_margin_left();
+    if (cur_btn) { cur_btn = null; g_down = false; }
+    g_tooltip.Deactivate();
+    window.Repaint();
+}
 var current_played_track = null;
 var g_rating = 0;
 var g_dragndrop_x = 0;
@@ -118,16 +145,20 @@ function adaptButtons(){
 }
 function positionButtons(){
     for (var i in buttons) {
-		buttons[i].x=Math.round(ww/2-buttons[i].w/2);
-		buttons[i].y=Math.round(wh/2-buttons[i].N_img.Height/2+global_vertical_fix);
+        var button = buttons[i], image = button.N_img;
+        var fit = image && image.Width > 0 && image.Height > 0 ? Math.min(1, ww/image.Width, wh/image.Height) : 0;
+        button.w = fit > 0 ? Math.max(1, Math.floor(image.Width*fit)) : 0;
+        button.h = fit > 0 ? Math.max(1, Math.floor(image.Height*fit)) : 0;
+        button.x = Math.round((ww-button.w)/2);
+        button.y = Math.round((wh-button.h)/2+global_vertical_fix);
     }
 }
 function resetAnimation(){
 	animationTimer && window.ClearInterval(animationTimer);
 	animationTimer = false;
-    height_bar_1=9;
-    height_bar_2=15;
-    height_bar_3=13;
+    height_bar_1=coverPx(9);
+    height_bar_2=coverPx(15);
+    height_bar_3=coverPx(13);
     direction_bar_1=1;
     direction_bar_2=1;
     direction_bar_3=1;
@@ -154,15 +185,15 @@ function startAnimation(){
 				}catch(e){}
 				if(properties.showVisualization>0 && (!g_cover.sidebar_isplaying || layout_state.isEqual(1) || properties.showVisualization==2 || !getTrackInfosVisibility())) {
 					if(height_bar_1>height_bar_max) {direction_bar_1=-1;} else if(height_bar_1<bar_height_min) direction_bar_1=1;
-					height_bar_1=height_bar_1+(coef_bar_1*direction_bar_1);
+					height_bar_1=height_bar_1+(coef_bar_1*direction_bar_1)*EoleScaling.getFactor();
 
 					if(height_bar_2>height_bar_max) {direction_bar_2=-1;} else if(height_bar_2<bar_height_min) direction_bar_2=1;
-					height_bar_2=height_bar_2+(coef_bar_2*direction_bar_2);
+					height_bar_2=height_bar_2+(coef_bar_2*direction_bar_2)*EoleScaling.getFactor();
 
 					if(height_bar_3>height_bar_max) {direction_bar_3=-1;} else if(height_bar_3<bar_height_min) direction_bar_3=1;
-					height_bar_3=height_bar_3+(coef_bar_3*direction_bar_3);
+					height_bar_3=height_bar_3+(coef_bar_3*direction_bar_3)*EoleScaling.getFactor();
 
-					window.RepaintRect(visu_margin_left, wh/2-height_bar_max+global_vertical_fix+Visualization_top_m-3, bar_width * 3 + bar_margin * 2+1, height_bar_max+3);
+					window.RepaintRect(visu_margin_left, wh/2-height_bar_max+global_vertical_fix+Visualization_top_m-coverPx(3), bar_width * 3 + bar_margin * 2+coverPx(1), height_bar_max+coverPx(3));
 				}
 			}
 		}, properties.refreshRate);
@@ -200,7 +231,7 @@ function SimpleButton(x, y, w, h, text, fonClick, fonDbleClick, N_img, H_img, st
     this.H_img = H_img;
 
     this.containXY = function (x, y) {
-        return (this.x <= x) && (x <= this.x + this.w) && (this.y <= y) && (y <= this.y + this.h);
+        return this.w > 0 && this.h > 0 && this.x <= x && x < this.x + this.w && this.y <= y && y < this.y + this.h;
     }
     this.changeState = function (state) {
         var old = this.state;
@@ -249,7 +280,8 @@ function SimpleButton(x, y, w, h, text, fonClick, fonDbleClick, N_img, H_img, st
 
 
 		if (this.state == ButtonStates.normal && opacity!=0) gr.FillGradRect(0,0, ww, wh, 0, colors.btn_grad_borders, colors.btn_grad_middle, 0.5);
-        gr.DrawImage(b_img, this.x+Math.round((this.w-b_img.Width)/2), this.y, b_img.Width, b_img.Height, 0, 0, b_img.Width, b_img.Height,0,opacity);
+        var drawW = Math.min(this.w, b_img.Width), drawH = Math.min(this.h, b_img.Height);
+        if (drawW > 0 && drawH > 0) gr.DrawImage(b_img, this.x+Math.round((this.w-drawW)/2), this.y+Math.round((this.h-drawH)/2), drawW, drawH, 0, 0, b_img.Width, b_img.Height,0,opacity);
     }
 
     this.onClick = function () {
@@ -268,16 +300,21 @@ function drawAllButtons(gr) {
 
 function chooseButton(x, y) {
     for (var i in buttons) {
-        if (buttons[i].containXY(x, y) && buttons[i].state != ButtonStates.hide) return buttons[i];
+		var button = buttons[i];
+		var visible = button.text == 'Pause' ? fb.IsPaused && !Randomsetfocus : button.text == 'Random' ? fb.IsPlaying && Randomsetfocus : button.state != ButtonStates.hide;
+		if (visible && button.containXY(x, y)) return button;
     }
 
     return null;
 }
 function calculate_visu_margin_left(){
 	if(properties.showVisualization>0) {
+		bar_width = Math.min(coverPx(2), Math.max(0, Math.floor(ww/3)));
+		bar_margin = Math.min(coverPx(4), Math.max(0, Math.floor((ww-3*bar_width)/2)));
 		if(properties.showTrackInfo)
-			visu_margin_left = 29 + bar_margin;
-		else visu_margin_left = ww/2 - 3 - bar_margin;
+			visu_margin_left = coverPx(29) + bar_margin;
+		else visu_margin_left = (ww - (bar_width * 3 + bar_margin * 2))/2;
+		visu_margin_left = Math.max(0, Math.min(visu_margin_left, Math.max(0, ww - (bar_width * 3 + bar_margin * 2))));
 	}
 	else visu_margin_left = 0;
 }
@@ -348,10 +385,10 @@ function on_size(w, h) {
   ww = w;
   wh = h;
 	calculate_visu_margin_left();
-	text_height=wh-8;
+	text_height=wh-coverPx(8);
 	properties.showVisualization > 0 && startAnimation();
   positionButtons();
-	g_cover.setSize(ww, wh);
+	if (ww > 0 && wh > 0 && (g_cover.w !== ww || g_cover.h !== wh)) g_cover.setSize(ww, wh);
 }
 
 function on_mouse_lbtn_up(x, y) {
@@ -417,7 +454,7 @@ function on_mouse_move(x, y, m) {
     } else {
 		tooltip_text = "Resume playback"
 	}
-	g_tooltip.ActivateDelay(tooltip_text, x+10, y+20, globalProperties.tooltip_delay, 1200, false, 'track_title');
+	g_tooltip.ActivateDelay(tooltip_text, x+coverPx(10), y+coverPx(20), globalProperties.tooltip_delay, 1200, false, 'track_title');
 }
 
 function on_mouse_leave() {
@@ -562,7 +599,10 @@ oCover = function() {
 	this.resize = function(w,h) {
 		var w = typeof w !== 'undefined' ? w : this.w;
 		var h = typeof h !== 'undefined' ? h : this.h;
-		this.artwork_resized = FormatCover(this.artwork,this.w+1,this.h+1,properties.rawBitmap);
+		var ratio = this.filler ? 1 : Math.min(this.w/this.artwork.Width, this.h/this.artwork.Height);
+		this.draw_w = this.filler ? this.w : Math.max(1, Math.floor(this.artwork.Width * ratio));
+		this.draw_h = this.filler ? this.h : Math.max(1, Math.floor(this.artwork.Height * ratio));
+		this.artwork_resized = FormatCover(this.artwork,this.draw_w,this.draw_h,properties.rawBitmap);
 		this.resized = true;
 	}
     this.setSize = function(w, h) {
@@ -574,7 +614,7 @@ oCover = function() {
 		this.x = x;
 		this.y = y;
 		if(this.resized)
-			gr.DrawImage(this.artwork_resized, this.x-1, this.y-1, this.w+1, this.h+1, 0, 0, this.artwork_resized.Width, this.artwork_resized.Height);
+			gr.DrawImage(this.artwork_resized, this.x+Math.floor((this.w-this.draw_w)/2), this.y+Math.floor((this.h-this.draw_h)/2), this.draw_w, this.draw_h, 0, 0, this.artwork_resized.Width, this.artwork_resized.Height);
 		else
 			gr.DrawImage(this.artwork, this.x, this.y, this.w, this.h, 0, 0, this.artwork.Width, this.artwork.Height);
 		if(properties.tintOnHover && this.isHover){
@@ -695,7 +735,7 @@ function on_layout_change() {
 	adaptButtons();
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) { refreshCoverScale(); return; }
   switch(name) {
 		case "setGlobalParameter":
 			setGlobalParameter(info[0],info[1]);
@@ -1257,6 +1297,11 @@ function get_images(){
 	images.rating4_img = gdi.Image(theme_img_path + "\\" + theme_path + "\\rating_4.png");
 	images.rating5_img_hover = gdi.Image(theme_img_path + "\\" + theme_path + "\\rating_5_hover.png");
 	images.rating5_img = gdi.Image(theme_img_path + "\\" + theme_path + "\\rating_5.png");
+	['mini_pause_img','mini_mini_pause_img','pause_img','random_img','random_img_mini'].forEach(function(key) {
+        coverButtonSources[key] = images[key];
+        images[key] = scaleCoverButton(images[key]);
+    });
+    coverButtonFactor = EoleScaling.getFactor();
 }
 function on_init(){
 	g_image_cache = new oImageCache;
@@ -1269,6 +1314,7 @@ function on_init(){
 	get_images();
 	setButtons();
 	on_layout_change();
+	refreshCoverScale();
 	if(fb.IsPlaying) g_cover.getArtwork(fb.GetNowPlaying());
 }
 on_init();

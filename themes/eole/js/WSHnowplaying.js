@@ -33,7 +33,8 @@ var nowPlayingLayout = null;
 function calculateNowPlayingLayout(gr, w, h, infos) {
     w = Math.max(0,w); h = Math.max(0,h);
     var px = function(n) { return EoleScaling.scale(n); }, gap = px(3), pad = px(5);
-    var width = Math.max(0,w-2*pad), budget = Math.max(0,h-Math.min(w,h/2));
+    // Keep a small artwork area; reserve rating and text before sizing the cover.
+    var width = Math.max(0,w-2*pad), budget = Math.max(0,h-Math.min(w,h/5));
     var rows = [
         {text:infos.txt_line1 || '',font:nowPlayingFonts.italicplus5,color:colors.normal_txt},
         {text:((infos.txt_line2 && infos.show_info) || properties.doubleRowText) ? infos.txt_line2 : infos.txt_line3,font:nowPlayingFonts.min1,color:colors.faded_txt}

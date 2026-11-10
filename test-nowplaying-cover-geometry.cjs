@@ -16,4 +16,37 @@ const start=s.indexOf('this.resize = function(w,h)'),end=s.indexOf('\n\t}',start
 c.target={w:100,h:300,artwork:{Width:200,Height:400},is_playing:false};c.globalProperties={keepProportion:true};c.FormatCover=(art,w,h)=>{assert.ok(Number.isInteger(w)&&w>0&&Number.isInteger(h)&&h>0);return {}};
 vm.runInContext(s.slice(start,end).replace('this.resize','target.resize'),c);
 for(const art of [{Width:200,Height:400},{Width:400,Height:200}])for(const w of [1,100,300])for(const h of [1,100,400]){Object.assign(c.target,{artwork:art,w,h});c.target.resize();assert.ok(c.target.w_resized<=w&&c.target.h_resized<=h);}
+// Root layout keeps its original information panel allocation.
+const layout=require('./themes/eole/js/JSlayout.js');
+const state={layout_state:0,main_panel_state:0,rightplaylist_width:210,compacttitlebar:0,mini_controlbar:0,showtrackinfo_big:1,trackinfostext_state:1,
+ nowplayinglib_state:1,nowplayingplaylist_state:1,nowplayingbio_state:1,nowplayingvisu_state:1,nowplayinglyrics_state:1,
+ trackinfoslib_state:1,trackinfosplaylist_state:1,trackinfosbio_state:1,trackinfosvisu_state:1,trackinfoslyrics_state:1};
+for(const height of [400,600,900])for(const scaleFactor of [1,1.5,2]){
+ const plan=layout.calculate('root',900,height,state,40,Math.round(64*scaleFactor),Math.round(72*scaleFactor));
+ const right=plan.now_playing.rect, info=plan.track_infos.rect, body=height-Math.round(64*scaleFactor)-Math.round(72*scaleFactor);
+ const originalInfoHeight=Math.min(Math.floor(height/2),251);
+ assert.equal(info[3],Math.min(originalInfoHeight,Math.max(0,body)),'information panel allocation is unchanged');
+ assert.equal(right[3],Math.max(0,body-originalInfoHeight));
+ c.nowPlayingFonts={italicplus5:{Size:17*scaleFactor},min1:{Size:11*scaleFactor},min2:{Size:10*scaleFactor}};
+ scale=scaleFactor;
+ const fitted=c.calculateNowPlayingLayout(gr,right[2],right[3],c.g_infos);
+ assert.ok(fitted.coverHeight>=1,'cover retains available space after information');
+}
+for(const scaleFactor of [1,1.5,2]){
+ scale=scaleFactor;c.nowPlayingFonts={italicplus5:{Size:17*scale},min1:{Size:11*scale},min2:{Size:10*scale}};
+ const standard=c.calculateNowPlayingLayout(gr,210,300,c.g_infos);
+ assert.equal(standard.stars.length,6,'five rating stars remain visible');
+ assert.equal(standard.rows.length,3,'title, artist and extra information remain visible');
+ const tight=c.calculateNowPlayingLayout(gr,210,200,c.g_infos);
+ assert.equal(tight.stars.length,6,'low height keeps rating before shrinking cover');
+ assert.ok(tight.rows.length>=2,`low height keeps title and artist at ${scaleFactor}x; got ${tight.rows.length}`);
+ assert.ok(tight.coverHeight<standard.coverHeight,'cover yields space to essential information');
+}
+const textState=c.trackinfostext_state;
+c.trackinfostext_state={isActive:()=>false};
+c.on_size(210,200);
+assert.equal(c.g_cover.h,200,'cover-only mode uses the full panel height');
+assert.equal(c.nowPlayingLayout.rows.length,0);
+assert.ok(c.rbutton.every(button=>!button.visible),'cover-only mode hides rating intentionally');
+c.trackinfostext_state=textState;
 console.log('PASS: real resize/layout history independence, width/scale cycles, cover-rating separation and click priority');
