@@ -1,4 +1,4 @@
-﻿var ww = 0,
+var ww = 0,
 	wh = 0;
 		
 function on_colours_changed() {
@@ -550,6 +550,7 @@ function on_playlists_changed() {
 
 function on_script_unload() {
 	server.cancelArtistPhotos(true);
+	server.cancelCoverDownload();
 	if ($.server) {
 		window.NotifyOthers(`bio_scriptUnload${ppt.serverName}`, 0);
 		timer.clear(timer.img);

@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 class Server {
 	constructor() {
@@ -10,6 +10,8 @@ class Server {
 		this.photoJob = null;
 		this.photoHistory = new Map();
 		this.photoStopped = false;
+		this.coverJob = null;
+		this.coverSearch = null;
 		this.artistMbid = {};
 		this.artistQid = {};
 		this.auto_corr = 1;
@@ -69,7 +71,6 @@ class Server {
 			'trailing': true
 		});
 
-		this.createImgDlFile();
 		this.checkNotFound();
 		this.setImgRecycler();
 		this.setLanguage();
@@ -80,6 +81,11 @@ class Server {
 	cancelArtistPhotos(unload) {
 		if (unload) this.photoStopped = true;
 		if (this.photoJob) this.photoJob.cancel(unload ? 'panel-unload' : 'artist-or-context-change');
+	}
+
+	cancelCoverDownload() {
+		if (this.coverJob) this.coverJob.cancel();
+		this.coverSearch = null;
 	}
 
 	checkNotFound() {
@@ -112,15 +118,6 @@ class Server {
 		if ((cfg.dlAmRev || cfg.dlLfmRev || cfg.dlWikiRev) && !track_done) {
 			if (ppt.showTrackRevOptions) this.getTrack(tr);
 			else window.NotifyOthers('bio_chkTrackRev', tr);
-		}
-	}
-
-	createImgDlFile() {
-		const n = `${cfg.storageFolder}foo_lastfm_img.vbs`
-		
-		if (!$.file(n)) {
-			const dl_im = 'If (WScript.Arguments.Count <> 2) Then\r\nWScript.Quit\r\nEnd If\r\n\r\nurl = WScript.Arguments(0)\r\nfile = WScript.Arguments(1)\r\n\r\nSet objFSO = Createobject("Scripting.FileSystemObject")\r\nIf objFSO.Fileexists(file) Then\r\nSet objFSO = Nothing\r\nWScript.Quit\r\nEnd If\r\n\r\nSet objXMLHTTP = CreateObject("MSXML2.XMLHTTP")\r\nobjXMLHTTP.open "GET", url, false\r\nobjXMLHTTP.send()\r\n\r\nIf objXMLHTTP.Status = 200 Then\r\nSet objADOStream = CreateObject("ADODB.Stream")\r\nobjADOStream.Open\r\nobjADOStream.Type = 1\r\nobjADOStream.Write objXMLHTTP.ResponseBody\r\nobjADOStream.Position = 0\r\nobjADOStream.SaveToFile file\r\nobjADOStream.Close\r\nSet objADOStream = Nothing\r\nEnd If\r\n\r\nSet objFSO = Nothing\r\nSet objXMLHTTP = Nothing';
-			$.save(n, dl_im, false);
 		}
 	}
 
@@ -419,6 +416,7 @@ class Server {
 			}
 			return;
 		}
+		this.cancelCoverDownload();
 		this.id.album = new_album_id;
 		this.id.composition = new_composition_id;
 

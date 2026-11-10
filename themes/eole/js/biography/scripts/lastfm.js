@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 class DldLastfmBio {
 	constructor(state_callback) {
@@ -591,6 +591,10 @@ class LfmAlbum {
 	}
 
 	search(p_alb_artist, p_album, p_rev, p_fo, p_pth, p_albm, force, p_rev_img) {
+		if (!p_rev && server.coverSearch !== this) {
+			if (server.coverJob) server.coverJob.cancel();
+			server.coverSearch = this;
+		}
 		let URL = '';
 		this.albumArtist = p_alb_artist;
 		this.album = p_album;
@@ -701,7 +705,7 @@ class LfmAlbum {
 			this.getStats = false;
 			return this.search(this.albumArtist, this.album, this.rev, this.fo, this.pth);
 		} else {
-			if (!$.file(`${cfg.storageFolder}foo_lastfm_img.vbs`)) return;
+			if (server.coverSearch !== this) return;
 			const data = $.jsonParse(this.xmlhttp.responseText, [], 'get', 'album.image');
 			if (data.length < 5) {
 				server.updateNotFound(this.albumArtist + ' - ' + (this.retry ? this.album : this.albm) + ' ' + server.auto_corr + ' ' + this.pth);
@@ -725,10 +729,96 @@ class LfmAlbum {
 				}
 				return $.trace('last.fm album cover: ' + this.album + ' / ' + this.albumArtist + ': not found', true);
 			}
-			timer.decelerating(true);
+			const target = LfmCover.target(link, this.pth);
+			if (!target) return;
+			if ($.file(target.path)) return;
 			$.buildPth(this.fo);
-			$.run(`cscript //nologo "${cfg.storageFolder}foo_lastfm_img.vbs" "${link}" "${this.pth + link.slice(-4)}"`, 0);
+			const job = new LfmCover(this, target);
+			server.coverJob = job;
+			job.start();
 		}
+	}
+}
+
+// One binary request per Biography server.
+class LfmCover {
+	constructor(owner, target) {
+		this.owner = owner;
+		this.target = target;
+		this.request = null;
+		this.timeout = null;
+		this.temp = null;
+	}
+
+	static target(url, prefix) {
+		const match = /^https:\/\/([^\s/?#@]+)\/[^\s?#]+\.(jpe?g|png)(?:\?[^\s#]*)?$/i.exec(url);
+		if (!match || !/^(?:lastfm\.freetls\.fastly\.net|lastfm-img\.freetls\.fastly\.net|lastfm-img2\.akamaized\.net|images\.last\.fm)(?::443)?$/i.test(match[1])) return null;
+		return {url:url, path:prefix + (match[2].toLowerCase() === 'png' ? '.png' : '.jpg')};
+		}
+
+	current() { return $.server && server.coverSearch === this.owner && server.coverJob === this; }
+
+	cancel() {
+		const request = this.request;
+		this.request = null;
+		clearTimeout(this.timeout); this.timeout = null;
+		if (request) {
+			try { request.onreadystatechange = function() {}; request.abort(); } catch (_) {}
+		}
+		if (this.temp) {
+			try { if ($.file(this.temp)) fso.DeleteFile(this.temp); } catch (_) {}
+			this.temp = null;
+		}
+		if (server.coverJob === this) server.coverJob = null;
+	}
+
+	start() {
+		try {
+			const request = new ActiveXObject('Microsoft.XMLHTTP');
+			this.request = request;
+			request.open('GET', this.target.url, true);
+			request.onreadystatechange = () => {
+				if (this.request !== request || !this.current() || request.readyState !== 4) return;
+				try {
+					if (request.status === 200) this.save(request);
+				} catch (_) {}
+				this.cancel();
+			};
+			this.timeout = setTimeout(() => this.cancel(), 15000);
+			request.send();
+		} catch (_) { this.cancel(); }
+	}
+
+	save(request) {
+		let stream = null, opened = false, published = false;
+		try {
+			const declared = String(request.getResponseHeader('Content-Length') || '').trim();
+			if (/^\d+$/.test(declared) && Number(declared) > 5 * 1024 * 1024) return;
+			stream = new ActiveXObject('ADODB.Stream'); stream.Open(); opened = true; stream.Type = 1;
+			stream.Write(request.responseBody);
+			const bytes = Number(stream.Size);
+			if (!isFinite(bytes) || bytes < 8 || bytes > 5 * 1024 * 1024) return;
+			stream.Position = 0;
+			const dom = new ActiveXObject('Msxml2.DOMDocument.6.0');
+			const node = dom.createElement('signature'); node.dataType = 'bin.hex'; node.nodeTypedValue = stream.Read(8);
+			const signature = String(node.text).toLowerCase();
+			if (!/^[a-f0-9]{16}$/.test(signature) || !(signature.startsWith('ffd8ff') || signature === '89504e470d0a1a0a')) return;
+			if (signature.startsWith('89504e47') !== this.target.path.endsWith('.png')) return;
+			stream.Position = 0;
+			const temp = fso.BuildPath(this.owner.fo, fso.GetTempName() + '.part');
+			const reservation = fso.CreateTextFile(temp, false); this.temp = temp; reservation.Close();
+			stream.SaveToFile(temp, 2);
+			stream.Close(); opened = false; stream = null;
+			if (utils.GetFileSize(temp) !== bytes) return;
+			const image = gdi.Image(temp);
+			if (!image || !isFinite(image.Width) || !isFinite(image.Height) || image.Width <= 0 || image.Height <= 0) return;
+			if (!this.current() || $.file(this.target.path)) return;
+			fso.MoveFile(temp, this.target.path); this.temp = null; published = true;
+		} finally {
+			if (opened) try { stream.Close(); } catch (_) {}
+			if (this.temp) try { if ($.file(this.temp)) fso.DeleteFile(this.temp); this.temp = null; } catch (_) {}
+		}
+		if (published) timer.decelerating(true);
 	}
 }
 

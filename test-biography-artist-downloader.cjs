@@ -47,7 +47,7 @@ function harness(options={}){
             clean:s=>s.replace(/[\\/:*?"<>|]/g,'_'),htmlParse:(list,a,b,fn)=>{if(list)list.forEach(fn);},
             buildPth:p=>{fail('mkdir');dirs.add(p.replace(/\\$/,''));},
             run(){throw Error('artist photos must not launch a process');},save(){throw Error('use checked marker write');},
-            jsonParse:()=>Array.from({length:5},()=>({'#text':'https://cdn.test/size/cover.jpg'}))},
+            jsonParse:()=>Array.from({length:5},()=>({'#text':'https://lastfm.freetls.fastly.net/i/u/size/cover.jpg'}))},
         fso,utils:{Glob:p=>[...files.keys()].filter(f=>f.startsWith(p.slice(0,-1))),GetFileSize:p=>files.get(p)?.bytes.length||0,
             WriteTextFile(p,text,bom){assert.equal(text,'');assert.equal(bom,true);fail('marker');put(p,Buffer.alloc(0));events.push(['marker',p]);}},
         name:{artist:()=>artist,album:()=>'',title:()=>'',isLfmImg:(f,a)=>new RegExp('^'+a+'_[a-f0-9]{32}\\.jpg$','i').test(f)},
@@ -190,11 +190,11 @@ oldTimeout();expiredCallback.drain();assert.equal(expiredCallback.photos().lengt
 const role=harness();role.start();const callback=role.requests[0].onreadystatechange;role.c.$.server=false;callback();assert.equal(role.active,0);assert.equal(role.c.server.photoJob,null);cases++;
 const cleared=harness();cleared.start();cleared.start('');assert.equal(cleared.requests.length,1);assert.equal(cleared.active,0);cases++;
 const bounded=harness();for(let i=0;i<70;i++)bounded.start('Artist'+i);assert.equal(bounded.c.server.photoHistory.size,64);bounded.c.on_script_unload();cases++;
-// Existing album-art VBScript path remains executable and separate from artist photos.
+// Album art now uses a separate JavaScript request, never the VBS path.
 const album=harness();album.put(album.c.cfg.storageFolder+'foo_lastfm_img.vbs',Buffer.from('existing'));
-album.c.$.run=(command,style)=>album.events.push(['vbs',command,style]);const a=new album.c.Album(()=>{});
+const a=new album.c.Album(()=>{});album.c.server.coverSearch=a;
 Object.assign(a,{getStats:false,xmlhttp:{responseText:'album'},pth:'C:\\ALBUM\\cover',fo:'C:\\ALBUM\\'});a.analyse();
-assert.equal(album.events.filter(e=>e[0]==='vbs').length,1);assert.match(album.events.find(e=>e[0]==='vbs')[1],/cscript.*foo_lastfm_img\.vbs/);cases++;
+assert.equal(album.events.filter(e=>e[0]==='vbs').length,0);assert.equal(album.requests.length,1);cases++;
 const noDuplicate=harness();noDuplicate.start();noDuplicate.start();noDuplicate.start();assert.equal(noDuplicate.requests.length,1);
 noDuplicate.gallery();noDuplicate.drain();assert.equal(noDuplicate.state().outcome,'complete');
 for(let i=0;i<20;i++)noDuplicate.start();assert.equal(noDuplicate.requests.length,6);assert.equal(noDuplicate.logs.length,0);cases++;
@@ -261,4 +261,4 @@ for(const artist of ['Five Finger Death Punch','An Artist With '+ 'Long Name '.r
     cases++;
 }
 for(const line of noConsole.logs)assert.ok(!/https?:|TEST_CACHE|TEST_STORAGE|<html/i.test(line));
-console.log(`PASS: ${cases} production artist-photo downloader cases; real Server/getBio and Last.fm functions, sequential requests, cache/backoff, atomic publication, GDI/errors/cancellation, no photo processes and preserved album VBS`);
+console.log(`PASS: ${cases} production artist-photo downloader cases; real Server/getBio and Last.fm functions, sequential requests, cache/backoff, atomic publication, GDI/errors/cancellation, no photo processes and separate album JavaScript request`);
