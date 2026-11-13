@@ -17,6 +17,12 @@ A community-maintained modification of the [Eole theme](https://github.com/Ottod
 
 The scaling feature applies to supported Eole JS panels, not automatically to third-party ESLyric or MilkDrop views. See [supported panels and known limitations](docs/hidpi/HIDPI-SCALING.md).
 
+## Preview
+
+![Original Eole theme preview](https://raw.githubusercontent.com/Ottodix/Eole-foobar-theme/master/preview.png)
+
+*Preview from the [original Eole theme](https://github.com/Ottodix/Eole-foobar-theme); shown as a visual reference. The current x64 HiDPI modification may differ.*
+
 ## Installation
 
 1. **Close foobar2000** and back up your current Eole theme and Columns UI configuration if you are updating an existing installation.
