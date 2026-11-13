@@ -1,76 +1,60 @@
-# Eole Foobar theme
+# Eole x64 HiDPI for foobar2000
 
-This is a skin for the [foobar2000](https://www.foobar2000.org) audio player.
-This theme requires Foobar2000 64bit, version 2.26 or newer.
-Follow the [instructions below](#installation) to install it properly.
+A community-maintained modification of the [Eole theme](https://github.com/Ottodix/Eole-foobar-theme) for **foobar2000 64-bit**, based on [eepytofu's x64 adaptation](https://github.com/eepytofu/Eole-foobar-theme-x64). This version adds configurable HiDPI scaling and targeted interface fixes while retaining the original Eole layout and features.
 
-Changes from the original theme:
-- Lyrics are in their own `Lyrics` tab instead of the `Now playing` tab.
-- The `Visualization` tab is optional, and uses MilkDrop 2 instead of Shpeck.
+**Requirements:** foobar2000 for Windows, 64-bit, version 2.26 or newer. Development and GUI checks used foobar2000 2.26.1 (x64) with JSplitter 4.3.4.
 
-## Contribute to the theme
+> **Distribution notice:** This repository is currently private. No repository-wide redistribution license has been identified for the upstream Eole theme. The separate Biography license does not cover the entire theme. Public redistribution and release packaging should be reviewed with the upstream authors first.
 
-If you've got some knowledge in Javascript, feel free to suggest code performance improvements, report bugs, or submit fixes.
-Just open an issue ticket, share the code, or create a pull request. 
+## What is different
 
-## Preview
+- **HiDPI scaling:** `Foobar → Skin settings → Interface scaling`, with **Automatic (DPI)** and manual **100%, 125%, 150%, 175%, and 200%** modes.
+- **Live interface scaling:** supported Eole JavaScript panels update fonts, layout, controls, artwork sizes, scrolling and hit-testing without restarting foobar2000 when switching the in-theme scale.
+- **Interface fixes:** more consistent controls, title bar, cover views, lists, seekbar interactions and bottom shadows across the Library panels.
+- **Biography refinements:** improvements to image retrieval and error handling. Biography has its **own font scaling**, separate from Eole's Interface scaling.
+- **x64 adaptation features:** a dedicated Lyrics tab and an optional MilkDrop 2 Visualization tab, inherited from the x64 adaptation.
+- **Regression tests and documentation:** 48 Node.js tests in [`tests/`](tests/) and technical notes in [`docs/hidpi/`](docs/hidpi/HIDPI-SCALING.md).
 
-![alt text](https://raw.githubusercontent.com/Ottodix/Eole-foobar-theme/master/preview.png)
+The scaling feature applies to supported Eole JS panels, not automatically to third-party ESLyric or MilkDrop views. See [supported panels and known limitations](docs/hidpi/HIDPI-SCALING.md).
 
 ## Installation
 
-0. Close foobar.
-
-1. Download this [github repository](https://github.com/eepytofu/Eole-foobar-theme-x64/zipball/master/) and copy the `themes` folder into your foobar profile directory.
-   - STANDARD foobar2000 installation: your foobar profile directory is in here: `%AppData%\foobar2000-v2`
-   - PORTABLE foobar2000 installation: your foobar profile directory is in a folder named "`profile`" inside your installation directory.
-
-2. Run foobar, download these components and install them from `File` > `Preferences` > `Components` > `Install...`, then restart foobar.
+1. **Close foobar2000** and back up your current Eole theme and Columns UI configuration if you are updating an existing installation.
+2. Download the [`master` source archive of this repository](https://github.com/NeroWolfe75/foobar2000-eole-x64-hidpi/archive/refs/heads/master.zip). Extract it and copy the `themes` folder to your foobar2000 **profile** directory:
+   - Standard installation: `%AppData%\foobar2000-v2`
+   - Portable installation: the `profile` folder in the foobar2000 installation directory.
+3. Install the required foobar2000 components via **File → Preferences → Components → Install...**, and restart the player:
    - [Columns UI](https://www.foobar2000.org/components/view/foo_ui_columns)
-   - [JSplitter](https://github.com/dima-lur/jsplitter/releases) (4.3 or newer)
+   - [JSplitter](https://github.com/dima-lur/jsplitter/releases) (4.3 or newer; 4.3.4 was tested)
    - [ESLyric](https://github.com/ESLyric/release/releases)
    - [Playback Statistics](https://www.foobar2000.org/components/view/foo_playcount)
+4. Choose **Columns UI** as the user interface, either at the initial prompt or in **File → Preferences → Display**.
+5. Go to **File → Preferences → Display → Columns UI**, select **Import**, and choose:
+   `[FOOBAR_PROFILE_DIRECTORY]\themes\eole\columnsUI_eole_x64.fcl`
+6. Open **Foobar → Skin settings → Interface scaling** to choose **Automatic (DPI)** or a manual scaling value.
 
-3. Choose `Columns UI` as user interface (from the prompt, or in `File` > `Preferences` > `Display`).
+Switching the in-theme scaling mode does not require a restart. If you change the Windows display DPI itself, restart foobar2000/JSplitter to ensure its panels obtain the new DPI.
 
-4. From the Columns UI settings in `File` > `Preferences` > `Display` > `Columns UI`, click on `Import`, and select the following file: `[FOOBAR_PROFILE_DIRECTORY]\themes\eole\columnsUI_eole_x64.fcl`.
+### Optional configurations
 
-## Optional
-  
-If you want the `Visualization` tab, install the [MilkDrop 2](https://www.foobar2000.org/components/view/foo_vis_milk2) component too, copy the `milkdrop2` folder into your foobar profile directory, and import `columnsUI_eole_x64_visualization.fcl` instead.
+- **Visualization:** install [MilkDrop 2](https://www.foobar2000.org/components/view/foo_vis_milk2), copy the repository's `milkdrop2` folder to the foobar2000 profile, then import `columnsUI_eole_x64_visualization.fcl` instead.
+- **Last.fm playback counts:** install [Enhanced Playback Statistics](https://www.foobar2000.org/components/view/foo_enhanced_playcount), configure your username and select **Foobar → Skin settings → Play counts → Last.fm**. Keep the regular Playback Statistics component installed.
+- **eepytofu's alternative layout:** copy `eslyric-data` to your profile and import `columnsUI_eole_x64_eepytofu.fcl`. This preset includes blurred cover backgrounds, round covers, a compact title bar, no ratings and no Visualization tab.
+- **Tray icon:** under **File → Preferences → Display → Columns UI → Notification area**, enable **Use custom icon** and select an icon from `themes\eole\img\systray icons\`.
 
-If you use Last.fm, install the [Enhanced Playback Statistics](https://www.foobar2000.org/components/view/foo_enhanced_playcount) component and set your username in its preferences, then pick `Skin settings` > `Play counts` > `Last.fm` from the `Foobar` button to show your scrobble counts instead of the local play counts.
+## Scaling and known limitations
 
-If you want my own setup (blurred cover art backgrounds, round covers, compact title bar, no ratings, no `Visualization` tab), copy the `eslyric-data` folder into your foobar profile directory too, and import `columnsUI_eole_x64_eepytofu.fcl` instead.
+Most Eole panels are accessible through **Foobar → Skin settings**. Panel-specific menus are also available by right-clicking; use **Shift + right-click → Configure** to find the associated script.
 
-If you want some extra polish you can change the systray icon: Click the `Foobar` button in the top left and navigate to `File` > `Preferences` > `Display` > `Columns UI`. Go to the `Notification area` tab and tick `Use custom icon`, then click `Select icon...` and select the file `[FOOBAR_PROFILE_DIRECTORY]\themes\eole\img\systray icons\white\uniEC4F.ico` (or any of the alternative icons in this folder).
+**Biography font size is separate.** On the NOW PLAYING tab, right-click Biography and choose **Options... → Panel Settings → Custom → Fonts**. Enable **Main**, then enter a `Name,Size,Style` value and apply it. For example, `Segoe UI Semilight,26,0` is a possible setting at 200% scaling, not a required value.
 
-That's it! Enjoy your music!
+The theme caches album artwork for faster browsing. Its cache is built as covers are displayed; after changing artwork, right-click the affected cover and choose **Refresh this image**. Loading all cached covers at startup can increase memory usage.
 
-
-## Useful to know
-
-- Eole uses a cover cache. The cover cache is built little by little: when a cover is displayed, if it isn't stored yet in the cache, it will be added to it. So on first display of any cover, it will be a little bit slow, but it will be a lot faster on subeequent displays. This cache is based on the `%album artist%` and `%album%` tags. After updating an existing cover, you must manually refresh it in foobar. Just right click on the cover needing to be refreshed and click `Refresh this image`.
-
-- The library browser panel has an option to load every cover from the image cache at startup, which is enabled by default and allows to browse your library without waiting for the covers to load. Foobar memory usage is higher when this option is enabled, because all the covers are loaded into memory. This option has an effect only once the image cache is already built, which is done little by little: when a cover is displayed, if it isn't stored yet in the cache, it will be added to the cache.
-
-- Most panels have a settings menu which can be accessed with a right click. You can also look for the hamburger (3 dots) menu icons. And if you want to get your hands dirty and edit a panel, press `SHIFT` when right clicking and click `Configure` to see which files contain the related scripts.
-
-## Biography font scaling
-
-Biography 1.4.2 keeps its own scaling. On the `NOW PLAYING` tab, Biography text size is configured separately from `Foobar` > `Skin settings` > `Interface scaling`.
-
-Right-click inside the Biography panel and choose `Options...` > `Panel Settings` > `Custom` > `Fonts`. Enable the checkbox for `Main`, enter the font as `Name,Size,Style`, then click `Apply` or `OK`.
-
-For example, `Segoe UI Semilight,26,0` selects Segoe UI Semilight at size 26 with regular style (`0`) for Windows at 200% scaling. This is an example, not a required value; choose a size that suits your display and preferences.
-
-## HiDPI scaling
-
-For interface scaling modes, panel support and known limitations, see the [HiDPI guide](docs/hidpi/HIDPI-SCALING.md).
+Not every third-party view or interaction has been fully tested at every scale. Automated tests are not substitutes for GUI, memory or GDI-resource measurements. Read the [HiDPI guide](docs/hidpi/HIDPI-SCALING.md) for details.
 
 ## Testing
 
-Run the regression tests with Node.js from the Git repository root. No separate npm dependencies are needed:
+Run the 48 regression tests using Node.js from the Git repository root. No additional npm packages are required:
 
 ```powershell
 Get-ChildItem .\tests\test-*.cjs | ForEach-Object {
@@ -79,10 +63,19 @@ Get-ChildItem .\tests\test-*.cjs | ForEach-Object {
 }
 ```
 
-## Credits
-- [dima-lur](https://github.com/dima-lur): JSplitter, which powers most of this theme [foo_uie_jsplitter](https://github.com/dima-lur/jsplitter)
-- [TheQwertiest](https://github.com/TheQwertiest): original [foo_spider_monkey_panel](https://github.com/TheQwertiest/foo_spider_monkey_panel)
-- [marc2003](https://github.com/marc2k3): original [foo_jscript_panel](https://github.com/marc2k3/foo_jscript_panel)
-- [T.P. Wang](https://hydrogenaud.io/index.php?action=profile;u=44175): original [WSH Panel Mod](https://code.google.com/archive/p/foo-wsh-panel-mod).
-- [Br3tt aka Falstaff](https://www.deviantart.com/br3tt): original code for most of the panels
-- [WilB](https://github.com/Wil-B): original code of the [library tree panel](https://github.com/Wil-B/Library-Tree), and [biography panel](https://github.com/Wil-B/Biography)
+## Contributing
+
+Bug reports and focused improvements are welcome through GitHub Issues and pull requests. Include your foobar2000, JSplitter and Windows DPI versions when reporting scaling problems.
+
+## Origins and credits
+
+This repository is derived from [Ottodix's original Eole](https://github.com/Ottodix/Eole-foobar-theme) and [eepytofu's 64-bit adaptation](https://github.com/eepytofu/Eole-foobar-theme-x64). Credit for the original theme, x64 port and incorporated panels belongs to their respective authors and contributors.
+
+- [dima-lur](https://github.com/dima-lur) — [JSplitter](https://github.com/dima-lur/jsplitter)
+- [TheQwertiest](https://github.com/TheQwertiest) — original [Spider Monkey Panel](https://github.com/TheQwertiest/foo_spider_monkey_panel)
+- [marc2003](https://github.com/marc2k3) — original [JScript Panel](https://github.com/marc2k3/foo_jscript_panel)
+- [T. P. Wang](https://hydrogenaud.io/index.php?action=profile;u=44175) — [WSH Panel Mod](https://code.google.com/archive/p/foo-wsh-panel-mod)
+- [Br3tt (Falstaff)](https://www.deviantart.com/br3tt) — original code for many panels
+- [WilB](https://github.com/Wil-B) — [Library Tree](https://github.com/Wil-B/Library-Tree) and [Biography](https://github.com/Wil-B/Biography)
+
+This project is not affiliated with the foobar2000 developers or the upstream Eole maintainers.
