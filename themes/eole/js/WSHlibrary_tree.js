@@ -2800,7 +2800,8 @@ function populate() {
             gr.GdiDrawText(nm, ui.font, txt_c, item_x, item_y, ui.w - item_x - p.r_mg-count_w-5, ui.row_h, p.lc);
 			gr.GdiDrawText(count_text, ui.font_small, colors.faded_txt, item_x, item_y, ui.w-item_x-ui.margin-5, ui.row_h, p.rc);
         }
-		gr.FillGradRect(0, ui.h-colors.fading_bottom_height, ui.w, colors.fading_bottom_height, 90, colors.grad_bottom_2,  colors.grad_bottom_1,1);
+		var fadeHeight = Math.min(ui.h, colors.fading_bottom_height);
+		if (ui.w > 0 && fadeHeight > 0) gr.FillGradRect(0, ui.h-fadeHeight, ui.w, fadeHeight, 90, colors.grad_bottom_2, colors.grad_bottom_1, 1);
     }
 	this.lclick_action = function(x, y) {
         if (y < p.s_h) return;
@@ -5052,9 +5053,9 @@ function get_colors() {
 		colors.node_icon_bold = GetGrey(0);
 
 
-        colors.grad_bottom_1 = GetGrey(0, 150);
+        colors.grad_bottom_1 = GetGrey(22);
         colors.grad_bottom_2 = GetGrey(0, 0);
-        colors.fading_bottom_height = 50;
+        colors.fading_bottom_height = 65;
 
 		colors.settings_hover_bg = GetGrey(255,40);
     } else {
@@ -5072,9 +5073,9 @@ function get_colors() {
 		colors.node_outline_bold = GetGrey(50, 0);
 		colors.node_icon_bold = GetGrey(255);
 
-        colors.grad_bottom_1 = GetGrey(0, 10);
-        colors.grad_bottom_2 = GetGrey(0, 0);
-        colors.fading_bottom_height = 30;
+        colors.grad_bottom_1 = GetGrey(246);
+        colors.grad_bottom_2 = GetGrey(230, 0);
+        colors.fading_bottom_height = 39;
 
         if (properties.showwallpaper) {
             colors.headerbar_line = GetGrey(0, 40);

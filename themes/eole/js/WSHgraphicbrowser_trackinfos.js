@@ -6342,7 +6342,8 @@ function on_paint(gr) {
 	}
 
     brw && brw.draw(gr);
-	gr.FillGradRect(0, wh-colors.fading_bottom_height, ww, colors.fading_bottom_height, 90, colors.grad_bottom_2,  colors.grad_bottom_1,1);
+	var fadeHeight = Math.min(wh, colors.fading_bottom_height);
+	if (ww > 0 && fadeHeight > 0) gr.FillGradRect(0, wh-fadeHeight, ww, fadeHeight, 90, colors.grad_bottom_2, colors.grad_bottom_1, 1);
 
 	if(!properties.showheaderbar && !properties.CoverGridNoText) gr.FillSolidRect(0, 0, ww-1, brw.marginTop+brw.headerBarHeight+4,colors.no_headerbar_top);
 
@@ -7160,7 +7161,7 @@ function get_colors() {
 				colors.showlist_border_color = GetGrey(255,30);
 				break;
 		}
-		colors.grad_bottom_1 = GetGrey(0,70);
+		colors.grad_bottom_1 = GetGrey(22);
 		colors.grad_bottom_2 = GetGrey(0,0);
 		colors.fading_bottom_height = 65;
 
@@ -7243,7 +7244,7 @@ function get_colors() {
 				colors.showlist_border_color = GetGrey(210);
 				break;
 		}
-		colors.grad_bottom_1 = GetGrey(230,90);
+		colors.grad_bottom_1 = GetGrey(246);
 		colors.grad_bottom_2 = GetGrey(230,0);
 		colors.fading_bottom_height = 39;
 

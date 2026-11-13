@@ -3255,8 +3255,11 @@ oBrowser = function(name) {
                     };
 
                 };
-				if(!(getTrackInfosState()==2 && window.Name!='BottomPlaylist'))
-					gr.FillGradRect(0, wh-colors.fading_bottom_height, ww, colors.fading_bottom_height, 90, colors.grad_bottom_2,  colors.grad_bottom_1,1);
+				if(!(getTrackInfosState()==2 && window.Name!='BottomPlaylist')) {
+					var fadeViewportHeight = window.Name=='NowPlayingPlaylist' ? window.Height : wh;
+					var fadeHeight = Math.min(fadeViewportHeight, colors.fading_bottom_height);
+					if(ww > 0 && fadeHeight > 0) gr.FillGradRect(0, fadeViewportHeight-fadeHeight, ww, fadeHeight, 90, colors.grad_bottom_2, colors.grad_bottom_1, 1);
+				}
 
                 // Incremental Search Display
                 if(cList.search_string.length > 0) {
@@ -5459,6 +5462,10 @@ function get_colors() {
 		colors.grad_bottom_1 = GetGrey(0,70);
 		colors.grad_bottom_2 = GetGrey(0,0);
 		colors.fading_bottom_height = 39;
+		if(window.Name=='NowPlayingPlaylist' && layout_state.isEqual(0) && getTrackInfosState()!=2) {
+			colors.grad_bottom_1 = GetGrey(22);
+			colors.fading_bottom_height = 65;
+		}
 
 		colors.progressbar = GetGrey(255,45);
 		colors.progressbar_bg_off = GetGrey(0,0);
@@ -5492,6 +5499,10 @@ function get_colors() {
 		colors.grad_bottom_1 = GetGrey(0,10);
 		colors.grad_bottom_2 = GetGrey(0,0);
 		colors.fading_bottom_height = 39;
+		if(window.Name=='NowPlayingPlaylist' && layout_state.isEqual(0) && getTrackInfosState()!=2) {
+			colors.grad_bottom_1 = GetGrey(246);
+			colors.grad_bottom_2 = GetGrey(230,0);
+		}
 
 		colors.progressbar = GetGrey(0,70);
 		colors.progressbar_bg_off = GetGrey(255,0);
@@ -6829,7 +6840,7 @@ function on_notify_data(name, info) {
 						brw.populate(true,22);
 					}
 				}
-				on_colours_changed();
+				on_colours_changed(window.Name=='NowPlayingPlaylist');
 			}
 		break;
 		case "nowplayinglib_state":
@@ -6851,26 +6862,31 @@ function on_notify_data(name, info) {
 			trackinfoslib_state.value=info;
 			setShowHeaderBar();
 			get_metrics();
+			if(window.Name=='NowPlayingPlaylist') get_colors();
 		break;
 		case "trackinfosplaylist_state":
 			trackinfosplaylist_state.value=info;
 			setShowHeaderBar();
 			get_metrics();
+			if(window.Name=='NowPlayingPlaylist') get_colors();
 		break;
 		case "trackinfosbio_state":
 			trackinfosbio_state.value=info;
 			setShowHeaderBar();
 			get_metrics();
+			if(window.Name=='NowPlayingPlaylist') get_colors();
 		break;
 		case "trackinfoslyrics_state":
 			trackinfoslyrics_state.value=info;
 			setShowHeaderBar();
 			get_metrics();
+			if(window.Name=='NowPlayingPlaylist') get_colors();
 		break;
 		case "trackinfosvisu_state":
 			trackinfosvisu_state.value=info;
 			setShowHeaderBar();
 			get_metrics();
+			if(window.Name=='NowPlayingPlaylist') get_colors();
 		break;
 		case "filters_panel_state":
 			filters_panel_state.value=info;
