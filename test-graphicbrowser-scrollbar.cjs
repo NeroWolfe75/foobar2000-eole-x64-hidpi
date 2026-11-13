@@ -14,7 +14,7 @@ function harness(s){
  browserPx:n=>Math.round(n*factor),cFilterBox:{},properties:{CoverGridNoText:false},
  g_headerbar:{white_space:0,setButtons(){}},g_filterbox:{getImages(){}},g_showlist:{idx:-1,h:0},
  updateBrowserFonts(){},invalidateBrowserText(){},scroll:0,scroll_:0,ww:500,wh:500,
- brw:{marginTop:0,CoverMarginTop:15,coverRealWith:60,rowHeight:100,totalColumns:2,totalRowsVis:4,rowsCount:0,finishLoading:true,headerBarHeight:40,y:40,
+ brw:{marginTop:0,CoverMarginTop:15,coverRealWith:60,rowHeight:100,totalColumns:2,totalRowsVis:4,rowsCount:0,finishLoading:true,headerBarHeight:40,y:40,groups:[],
  on_init(){this.rowHeight=100*factor;},showheaderbar(){this.headerBarHeight=40*factor;},refresh_thumbnails(){},refresh_shadows(){},
  setSize(x,y,w,h){this.y=y;this.totalRowsVis=Math.max(0,Math.floor(h/this.rowHeight));}}
  });

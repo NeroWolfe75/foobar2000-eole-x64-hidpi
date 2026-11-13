@@ -6284,12 +6284,15 @@ function on_size(w, h) {
 		if(properties.showwallpaper){
 			//g_wallpaperImg = setWallpaperImg(globalProperties.default_wallpaper, fb.GetNowPlaying());
 		}
-		if(properties.CoverGridNoText){
+		// set Size of browser
+		var previousCoverWidth = brw.coverRealWith;
+		var hasDerivedCover = brw.coverMask || brw.dateCircleBG || brw.cover_shadow || brw.cover_shadow_hover ||
+			g_showlist.cover_shadow || brw.groups.some(function(group) { return group.cover_img_thumb != null; });
+		brw.setSize(0, brw.headerBarHeight, ww, wh-brw.headerBarHeight);
+		if(properties.CoverGridNoText && previousCoverWidth !== brw.coverRealWith && hasDerivedCover){
 			brw.refresh_thumbnails();
 			brw.refresh_shadows();
 		}
-		// set Size of browser
-		brw.setSize(0, brw.headerBarHeight, ww, wh-brw.headerBarHeight);
 		g_scrollbar.setSize(ww - browserScroll.activeWidth, brw.y-brw.headerBarHeight, browserScroll.activeWidth, wh - brw.y+brw.headerBarHeight, browserScroll.normalWidth);
 		if(g_showlist.idx > -1) {
 			scroll = Math.floor(g_showlist.idx / brw.totalColumns) * brw.rowHeight;
