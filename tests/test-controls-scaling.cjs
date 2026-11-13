@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const cp = require('node:child_process');
-const layout = require('./themes/eole/js/JSlayout.js');
+const layout = require('../themes/eole/js/JSlayout.js');
 const read = name => fs.readFileSync('themes/eole/js/' + name, 'utf8');
 const noop = () => {};
 function host(source) {

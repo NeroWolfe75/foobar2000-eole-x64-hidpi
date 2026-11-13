@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const layout = require('./themes/eole/js/JSlayout.js');
+const layout = require('../themes/eole/js/JSlayout.js');
 const source = fs.readFileSync('themes/eole/js/WSHplaylistheader.js', 'utf8');
 function section(start, end) { return source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start))); }
 let factor = 1;

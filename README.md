@@ -68,6 +68,17 @@ For example, `Segoe UI Semilight,26,0` selects Segoe UI Semilight at size 26 wit
 
 For interface scaling modes, panel support and known limitations, see the [HiDPI guide](docs/hidpi/HIDPI-SCALING.md).
 
+## Testing
+
+Run the regression tests with Node.js from the Git repository root. No separate npm dependencies are needed:
+
+```powershell
+Get-ChildItem .\tests\test-*.cjs | ForEach-Object {
+    node $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "$($_.Name) failed" }
+}
+```
+
 ## Credits
 - [dima-lur](https://github.com/dima-lur): JSplitter, which powers most of this theme [foo_uie_jsplitter](https://github.com/dima-lur/jsplitter)
 - [TheQwertiest](https://github.com/TheQwertiest): original [foo_spider_monkey_panel](https://github.com/TheQwertiest/foo_spider_monkey_panel)

@@ -5,7 +5,7 @@ let factor=1,created=0;
 const gr={FillSolidRect(){},FillPolygon(){}};
 const c=vm.createContext({EoleScaling:{scale:n=>Math.round(n*factor)},gdi:{CreateImage:(w,h)=>({Width:w,Height:h,GetGraphics:()=>gr,ReleaseGraphics(){}})},colors:{},properties:{},button:function(n,h,d){created++;this.update=function(n,h,d){this.img=[n,h,d];this.w=n.Width;this.h=n.Height};this.update(n,h,d)}});
 vm.runInContext(source.slice(a,b),c);c.h=39;
-const layout=require('./themes/eole/js/JSlayout.js');
+const layout=require('../themes/eole/js/JSlayout.js');
 for(factor of [1,1.25,1.5,1.75,2,1,2,1]){
  c.setHideButton();assert.equal(c.hide_filters_bt.w,Math.round(18*factor));assert.equal(c.hide_filters_bt.h,39);
  for(const open of [1,0,1,0,1]){

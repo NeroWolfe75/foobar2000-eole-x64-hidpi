@@ -17,7 +17,7 @@ c.target={w:100,h:300,artwork:{Width:200,Height:400},is_playing:false};c.globalP
 vm.runInContext(s.slice(start,end).replace('this.resize','target.resize'),c);
 for(const art of [{Width:200,Height:400},{Width:400,Height:200}])for(const w of [1,100,300])for(const h of [1,100,400]){Object.assign(c.target,{artwork:art,w,h});c.target.resize();assert.ok(c.target.w_resized<=w&&c.target.h_resized<=h);}
 // Root layout keeps its original information panel allocation.
-const layout=require('./themes/eole/js/JSlayout.js');
+const layout=require('../themes/eole/js/JSlayout.js');
 const state={layout_state:0,main_panel_state:0,rightplaylist_width:210,compacttitlebar:0,mini_controlbar:0,showtrackinfo_big:1,trackinfostext_state:1,
  nowplayinglib_state:1,nowplayingplaylist_state:1,nowplayingbio_state:1,nowplayingvisu_state:1,nowplayinglyrics_state:1,
  trackinfoslib_state:1,trackinfosplaylist_state:1,trackinfosbio_state:1,trackinfosvisu_state:1,trackinfoslyrics_state:1};
