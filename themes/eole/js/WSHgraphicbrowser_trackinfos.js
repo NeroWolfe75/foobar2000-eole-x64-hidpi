@@ -55,12 +55,15 @@ function refreshBrowserScale() {
     updateBrowserFonts();
     invalidateBrowserText();
     var anchor = scroll_ / Math.max(1, brw.rowHeight) * brw.totalColumns;
+    var expandedIdx = g_showlist.idx, columnsOffset = g_showlist.columnsOffset;
     brw.on_init(); brw.showheaderbar();
     g_headerbar.setButtons();
     g_filterbox.getImages();
     brw.refresh_thumbnails(); brw.refresh_shadows();
     first_on_size = true;
     on_size(window.Width, window.Height);
+    if (expandedIdx > -1 && g_showlist.idx === expandedIdx)
+        g_showlist.setColumnsOffset(Math.max(0, Math.min(columnsOffset, g_showlist.totalCols - g_showlist.totalColsVis)));
     scroll = scroll_ = g_scrollbar.check_scroll(anchor / Math.max(1, brw.totalColumns) * brw.rowHeight);
     g_scrollbar.setCursor(brw.totalRowsVis * brw.rowHeight, brw.rowHeight * brw.rowsCount, scroll);
     window.Repaint();
@@ -1194,7 +1197,7 @@ oRow = function(metadb,itemIndex) {
 		};
     }
     this.check = function(event, x, y) {
-        this.ishover = (x > this.x+10 && x < this.x + 10 + this.w - 5 && y >= this.y && y < this.y + this.h - 1);
+        this.ishover = (x > this.x+10 && x < this.x + 10 + this.w - 5 && y >= this.y && y < this.y + this.h);
 
         this.ishover_rating = properties.showRating && this.ishover && (x > this.rating_x-this.rating_length/5 && x < this.rating_x + this.rating_length) && (!properties.showRatingSelected || this.isSelected || (properties.showRatingRated && this.rating>0));
 
@@ -5528,35 +5531,36 @@ oBrowser = function(name) {
     }
     this.setActiveRow = function(x,y){
         if(!g_dragA && !g_dragR && !g_dragC) {
+            var coverTop = Math.floor(this.y + this.marginTop - scroll_) + this.CoverMarginTop;
             if(g_showlist.idx > -1) {
                 if(y > g_showlist.y) {
                     if(y < g_showlist.y + g_showlist.h + this.CoverMarginTop) {
                         this.activeRow = -10;
                     } else {
-                        this.activeRow = Math.ceil((y + scroll_ - this.y - g_showlist.h  - this.CoverMarginTop) / this.rowHeight) - 1;
+                        this.activeRow = Math.floor((y - coverTop - g_showlist.h) / this.rowHeight);
 						if(this.activeRow*this.rowHeight + (g_showlist.h/2)-scroll_<g_showlist.y) {
 							this.activeRow = -10;
 						}
                     }
                 } else {
-                    this.activeRow = Math.ceil((y + scroll_ - this.y - this.CoverMarginTop) / this.rowHeight) - 1;
+                    this.activeRow = Math.floor((y - coverTop) / this.rowHeight);
                 }
             } else {
-                this.activeRow = Math.ceil((y + scroll_ - this.y - this.CoverMarginTop) / this.rowHeight) - 1;
+                this.activeRow = Math.floor((y - coverTop) / this.rowHeight);
             }
 
-            if(y > this.y && x > this.x && x < this.x + this.w - g_scrollbar.w && this.activeRow > -10) {
+            if(y >= this.y && y < this.y + this.h && x >= this.x && x < this.x + this.w - g_scrollbar.w && this.activeRow >= 0) {
 				if(properties.veryTighCoverActiveZone){
-					if((x - this.x - this.marginLR)%this.thumbnailWidth < ((this.thumbnailWidth - this.coverRealWith)/2) || (x - this.x - this.marginLR)%this.thumbnailWidth > ((this.thumbnailWidth + this.coverRealWith)/2)) {
+					this.activeColumn = x < this.x + this.marginLR ? 0 : Math.floor((x - this.x - this.marginLR) / this.thumbnailWidth);
+					var coverLeft = this.x + this.marginLR + Math.floor((this.thumbnailWidth - this.coverRealWith) / 2) + this.activeColumn * this.thumbnailWidth;
+					if(x < coverLeft || x >= coverLeft + this.coverRealWith) {
 						this.activeColumn = 0;
 						this.activeIndex = -1;
 						this.activeTextIndex = -1;
 					} else {
-						if(x < this.x + this.marginLR) this.activeColumn=0;
-						else this.activeColumn = Math.ceil((x - this.x - this.marginLR) / this.thumbnailWidth) - 1;
 						this.activeIndex = (this.activeRow * this.totalColumns) + this.activeColumn;
-						this.activeIndex = this.activeIndex > this.groups_draw.length - 1 ? -1 : this.activeIndex;
-						if((y + scroll_ - this.y - this.CoverMarginTop-1 - ((y > g_showlist.y)?g_showlist.h:0))%this.rowHeight>this.coverRealWith){
+						this.activeIndex = this.activeColumn >= this.totalColumns || this.activeIndex > this.groups_draw.length - 1 ? -1 : this.activeIndex;
+						if(y - coverTop - this.activeRow * this.rowHeight - ((y > g_showlist.y)?g_showlist.h:0) >= this.coverRealWith){
 							this.activeTextIndex = this.activeIndex;
 							this.activeIndex = -1;
 							this.activeColumn = 0;
@@ -5564,10 +5568,10 @@ oBrowser = function(name) {
 					}
 				} else {
 					if(x < this.x + this.marginLR) this.activeColumn=0;
-					else this.activeColumn = Math.ceil((x - this.x - this.marginLR) / this.thumbnailWidth) - 1;
+					else this.activeColumn = Math.floor((x - this.x - this.marginLR) / this.thumbnailWidth);
 					this.activeIndex = (this.activeRow * this.totalColumns) + this.activeColumn;
-					this.activeIndex = this.activeIndex > this.groups_draw.length - 1 ? -1 : this.activeIndex;
-					if((y + scroll_ - this.y - this.CoverMarginTop-1 - ((y > g_showlist.y)?g_showlist.h:0))%this.rowHeight>this.coverRealWith){
+					this.activeIndex = this.activeColumn >= this.totalColumns || this.activeIndex > this.groups_draw.length - 1 ? -1 : this.activeIndex;
+					if(y - coverTop - this.activeRow * this.rowHeight - ((y > g_showlist.y)?g_showlist.h:0) >= this.coverRealWith){
 						this.activeTextIndex = this.activeIndex;
 					} else this.activeTextIndex = -1;
 				}

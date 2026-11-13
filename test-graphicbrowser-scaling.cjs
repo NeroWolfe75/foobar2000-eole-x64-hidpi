@@ -17,7 +17,7 @@ factor=1;let g=c.browserGrid(1000,100,10,false,11);
 assert.equal(g.totalColumns,9);assert.equal(g.thumbnailWidth,110);assert.equal(g.marginLR,5);assert.equal(g.rowHeight,152);
 // Execute the existing hit-test against geometry consumed by drawing.
 const a=source.indexOf('    this.setActiveRow = function'),b=source.indexOf('\n    }',a)+6;
-c.target={...g,x:0,y:43,w:1000,h:500,CoverMarginTop:15,groups_draw:Array(100).fill({}),repaint(){}};
+c.target={...g,x:0,y:43,w:1000,h:500,marginTop:0,CoverMarginTop:15,groups_draw:Array(100).fill({}),repaint(){}};
 Object.assign(c,{g_dragA:false,g_dragR:false,g_dragC:false,g_showlist:{idx:-1,y:99999,h:0},g_scrollbar:{w:20},properties:{veryTighCoverActiveZone:false},scroll_:0});
 vm.runInContext(source.slice(a,b).replace('this.setActiveRow =','target.setActiveRow ='),c);
 c.target.setActiveRow(50,80);assert.equal(c.target.activeIndex,0);

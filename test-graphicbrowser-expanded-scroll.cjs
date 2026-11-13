@@ -16,7 +16,8 @@ function harness(s, dpi = 192, count = 10, width = 1200, height = 1400) {
     playlist.Count = count;
     const c = vm.createContext({
         cScrollBar: {}, browserScroll: {}, browserScrollBase: {}, cFilterBox: {},
-        EoleScaling: {scale: n => Math.round(n * factor), getFactor: () => factor},
+        EoleScaling: {scale: n => Math.round(n * factor), getFactor: () => factor,
+            onNotify(name, value) { if (name !== 'interface_scaling_mode') return false; factor = value; return true; }},
         window: {DPI: dpi, Width: width, Height: height, IsVisible: true, Repaint() {}},
         properties: {showlistheightMin: 107, showlistheightMinCover: 147, showlistheightMinCoverGrid: 107,
             showlistCoverMaxSize: 300, showlistCoverMinSize: 132, showlistCoverMargin: 28,
@@ -38,6 +39,8 @@ function harness(s, dpi = 192, count = 10, width = 1200, height = 1400) {
     });
     for (const name of ['browserPx', 'browserGrid', 'invalidateBrowserText', 'refreshBrowserScale', 'on_size'])
         vm.runInContext('var ' + name + ' = ' + expr(s, 'function ' + name + '('), c);
+    const notifyStart = s.indexOf('function on_notify_data(');
+    vm.runInContext(s.slice(notifyStart, s.indexOf('    switch(name)', notifyStart)) + '}', c);
     vm.runInContext('var updateBrowserFonts = function(){browserFontSize = 12 * EoleScaling.getFactor()};', c);
     const begin = s.indexOf('oShowList = function');
     for (const name of ['on_init', 'onFontChanged', 'setSize', 'reset', 'calcHeight', 'setMarginRight', 'setColumns', 'setColumnsOffset', 'draw'])
@@ -117,3 +120,39 @@ for (const width of [500, 1200]) for (const height of [900, 1400]) {
 }
 assert.ok(overflowing > 0);
 console.log(`PASS: ${cases} additional scale/width/height/list cases, odd/empty/long albums, fresh-vs-retained layout, necessary scrollbar and access to all tracks`);
+
+// Follow the production notification through on_size and the expanded-list layout.
+{
+    const {c, draw, drawn} = harness(source, 192, 100, 500, 900);
+    const list = c.g_showlist, rows = list.rows_, groups = c.brw.groups;
+    const last = () => Math.max(0, list.totalCols - list.totalColsVis);
+    assert.ok(last() > 0, 'long album needs horizontal scrolling');
+    list.setColumnsOffset(last());
+    for (const factor of [1.5, 2, 1]) {
+        const previous = list.columnsOffset;
+        c.scroll_ = c.scroll = c.brw.rowHeight / 2;
+        const anchor = c.scroll_ / c.brw.rowHeight * c.brw.totalColumns;
+        c.on_notify_data('interface_scaling_mode', factor);
+        assert.ok(last() >= previous, `${factor}x keeps the selected column available`);
+        assert.equal(list.columnsOffset, Math.min(previous, last()), `${factor}x offset clamped to available columns`);
+        assert.equal(list.hscr_cursor_pos, list.columnsOffset * list.hscr_step_width);
+        assert.equal(list.rows_, rows); assert.equal(c.brw.groups, groups);
+        assert.equal(rows[2].isSelected, true);
+        assert.ok(Math.abs(c.scroll_ / c.brw.rowHeight * c.brw.totalColumns - anchor) < 1e-8);
+        list.delta_ = list.h;
+        drawn.clear(); draw();
+        assert.ok(drawn.size > 0, `${factor}x visible tracks render without mouse input`);
+        assert.ok(drawn.has(list.columns[list.columnsOffset].rows[0].itemIndex), 'restored column is rendered');
+    }
+    list.setColumnsOffset(last());
+    const previous = list.columnsOffset;
+    c.window.Height = 1400;
+    c.on_notify_data('interface_scaling_mode', 1);
+    assert.ok(last() < previous, 'taller panel reduces the required column count');
+    assert.equal(list.columnsOffset, Math.min(previous, last()), 'fewer columns clamp the old offset');
+    const nextAlbum = [{RawPath: 'another album'}]; nextAlbum.Count = 1;
+    c.brw.groups.push({pl: nextAlbum}); c.brw.groups_draw.push(1);
+    list.calcHeight(nextAlbum, 1); // normal content change uses the default offset
+    assert.equal(list.columnsOffset, 0, 'a new album starts at its first column');
+}
+console.log('PASS: EoleScaling notification retains/clamps expanded-column offset, preserves rows and scroll, renders immediately; album change resets');
