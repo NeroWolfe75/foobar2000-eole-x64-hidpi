@@ -89,10 +89,10 @@ function on_paint(gr) {
 	gr.SetTextRenderingHint(globalProperties.TextRendering);
 	gr.FillSolidRect(0, 0, ww, wh, colors.normal_bg);
 	if(lyricsText_Width<0) {
-		lyricsText_Width = gr.CalcTextWidth("Lyrics", font_title)+10;
+		lyricsText_Width = gr.CalcTextWidth("Lyrics", font_title)+EoleScaling.scale(10);
 		positionButtons();
 	}
-	gr.GdiDrawText("Lyrics", font_title, colors.normal_txt, padding_left, 0, ww - padding_left-padding_right, wh, DT_VCENTER | DT_SINGLELINE | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
+	gr.GdiDrawText("Lyrics", font_title, colors.normal_txt, padding_left, 0, Math.max(0, ww - padding_left-padding_right), wh, DT_VCENTER | DT_SINGLELINE | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
 	drawAllButtons(gr);
 }
 function on_font_changed() {
@@ -211,7 +211,12 @@ function on_mouse_wheel(step, stepstrait, delta){
 	}
 }
 function on_notify_data(name, info) {
-    if (EoleScaling.onNotify(name, info)) return;
+    if (EoleScaling.onNotify(name, info)) {
+        padding_left = padding_right = EoleScaling.scale(35);
+        lyricsText_Width = -1;
+        window.Repaint();
+        return;
+    }
     switch(name) {
 		case "use_ratings_file_tags":
 			globalProperties.use_ratings_file_tags = info;
@@ -250,6 +255,7 @@ function on_notify_data(name, info) {
 function on_init(){
 	get_font();
 	get_colors();
+	padding_left = padding_right = EoleScaling.scale(35);
 	build_buttons();
 	positionButtons();
 	g_cursor = new oCursor();
