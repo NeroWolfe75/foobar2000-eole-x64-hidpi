@@ -1926,6 +1926,12 @@ function draw_main_menu(x,y){
 	font_size.AppendMenuSeparator();
 	font_size.AppendMenuItem(MF_DISABLED, 0, "Tip: Hold CTRL and use your");
 	font_size.AppendMenuItem(MF_DISABLED, 0, "mouse wheel over (almost) any panel!");
+	var scalingMenu = window.CreatePopupMenu();
+	['Automatic (DPI)', '100%', '125%', '150%', '175%', '200%'].forEach(function (label, mode) {
+		scalingMenu.AppendMenuItem(MF_STRING, 4900 + mode, label);
+	});
+	scalingMenu.CheckMenuRadioItem(4900, 4905, 4900 + EoleScaling.getMode());
+	scalingMenu.AppendTo(skin_settings_menu, MF_STRING, 'Interface scaling');
 
 	colors_menu = window.CreatePopupMenu();
 	colors_menu.AppendTo(skin_settings_menu,MF_STRING, "Colors");
@@ -2049,13 +2055,6 @@ function draw_main_menu(x,y){
 	skin_settings_menu.AppendMenuSeparator();
 	skin_settings_menu.AppendMenuItem(MF_GRAYED, 0, "Eole v"+globalProperties.theme_version);
 
-    skin_settings_menu.AppendMenuItem(MF_STRING, 4999, "DPI diagnostics (console)");
-    var scalingMenu = window.CreatePopupMenu();
-    ['Automatic (DPI)', '100%', '125%', '150%', '175%', '200%'].forEach(function (label, mode) {
-        scalingMenu.AppendMenuItem(MF_STRING, 4900 + mode, label);
-    });
-    scalingMenu.CheckMenuRadioItem(4900, 4905, 4900 + EoleScaling.getMode());
-    scalingMenu.AppendTo(skin_settings_menu, MF_STRING, 'Interface scaling (experimental)');
 	skin_settings_menu.AppendTo(basemenu, MF_STRING, "Skin settings");
 
     menuman1.Init("file");
@@ -2078,11 +2077,6 @@ function draw_main_menu(x,y){
 
     idx = basemenu.TrackPopupMenu(x, y);
 
-    if (idx === 4999) {
-        var diagnosticRequest = String(new Date().getTime());
-        EoleDpiDiagnostics.report('TitleBar', diagnosticRequest);
-        window.NotifyOthers('eole_dpi_diagnostics_request', diagnosticRequest);
-    }
     if (idx >= 4900 && idx <= 4905) { EoleScaling.setMode(idx - 4900); refreshTitleBarScale(); }
 
     switch (true) {
