@@ -64,6 +64,10 @@ Right-click inside the Biography panel and choose `Options...` > `Panel Settings
 
 For example, `Segoe UI Semilight,26,0` selects Segoe UI Semilight at size 26 with regular style (`0`) for Windows at 200% scaling. This is an example, not a required value; choose a size that suits your display and preferences.
 
+## HiDPI scaling
+
+For interface scaling modes, panel support and known limitations, see the [HiDPI guide](docs/hidpi/HIDPI-SCALING.md).
+
 ## Credits
 - [dima-lur](https://github.com/dima-lur): JSplitter, which powers most of this theme [foo_uie_jsplitter](https://github.com/dima-lur/jsplitter)
 - [TheQwertiest](https://github.com/TheQwertiest): original [foo_spider_monkey_panel](https://github.com/TheQwertiest/foo_spider_monkey_panel)
