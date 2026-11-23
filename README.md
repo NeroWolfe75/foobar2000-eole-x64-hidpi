@@ -4,8 +4,6 @@ A community-maintained modification of the [Eole theme](https://github.com/Ottod
 
 **Requirements:** foobar2000 for Windows, 64-bit, version 2.26 or newer. Development and GUI checks used foobar2000 2.26.1 (x64) with JSplitter 4.3.4.
 
-> **Distribution notice:** This repository is currently private. No repository-wide redistribution license has been identified for the upstream Eole theme. The separate Biography license does not cover the entire theme. Public redistribution and release packaging should be reviewed with the upstream authors first.
-
 ## What is different
 
 - **HiDPI scaling:** `Foobar → Skin settings → Interface scaling`, with **Automatic (DPI)** and manual **100%, 125%, 150%, 175%, and 200%** modes.
@@ -68,6 +66,20 @@ Get-ChildItem .\tests\test-*.cjs | ForEach-Object {
     if ($LASTEXITCODE -ne 0) { throw "$($_.Name) failed" }
 }
 ```
+
+## Licensing and Attribution
+
+Eole x64 HiDPI is an independent, community-developed modification of the original [Eole theme by Ottodix](https://github.com/Ottodix/Eole-foobar-theme), based on the [64-bit adaptation by eepytofu](https://github.com/eepytofu/Eole-foobar-theme-x64).
+
+All rights to the original Eole theme, its visual assets, and third-party components remain with their respective copyright holders. The original authors and contributors are acknowledged in the Credits section, and the existing Git history is preserved.
+
+This project includes additional HiDPI scaling functionality, interface refinements, compatibility improvements, and related testing and documentation.
+
+No repository-wide redistribution license has been identified for the upstream Eole theme. Accordingly, this repository does not claim to grant permissions over third-party material beyond those provided by the respective copyright holders.
+
+The maintainer welcomes requests concerning attribution, licensing, or the use of specific materials. Any substantiated rights concerns will be reviewed, and appropriate corrective action will be taken.
+
+This project is independently maintained and is not affiliated with or officially endorsed by the original Eole developers or the foobar2000 project.
 
 ## Contributing
 
